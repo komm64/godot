@@ -165,6 +165,9 @@ jobs:
           ls -l out
 
       - name: Build path gate
+        # Ad-hoc builds (a stock ref, or debug symbols) are never shipped: report, but still
+        # upload the artifacts.
+        continue-on-error: ${{ inputs.ref != '' || inputs.debug_symbols }}
         shell: python
         run: |
           # Fail if any binary embeds an absolute source path, e.g. from
