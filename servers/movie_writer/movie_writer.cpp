@@ -184,8 +184,10 @@ void MovieWriter::set_extensions_hint() {
 }
 
 void MovieWriter::add_frame() {
-	const int movie_time_seconds = Engine::get_singleton()->get_frames_drawn() / fps;
-	const int frame_remainder = Engine::get_singleton()->get_frames_drawn() % fps;
+	// komm64: frames the movie holds (frozen frames are not written, see Main::iteration).
+	const uint64_t movie_frames = Engine::get_singleton()->get_script_frames_drawn();
+	const int movie_time_seconds = movie_frames / fps;
+	const int frame_remainder = movie_frames % fps;
 	const String movie_time = vformat("%s:%s:%s:%s",
 			String::num(movie_time_seconds / 3600, 0).pad_zeros(2),
 			String::num((movie_time_seconds % 3600) / 60, 0).pad_zeros(2),
@@ -194,7 +196,7 @@ void MovieWriter::add_frame() {
 
 	Window *main_window = Window::get_from_id(DisplayServerEnums::MAIN_WINDOW_ID);
 	if (main_window) {
-		main_window->set_title(vformat("MovieWriter: Frame %d (time: %s) - %s", Engine::get_singleton()->get_frames_drawn(), movie_time, project_name));
+		main_window->set_title(vformat("MovieWriter: Frame %d (time: %s) - %s", movie_frames, movie_time, project_name));
 	}
 
 	RID main_vp_rid = RenderingServer::get_singleton()->viewport_find_from_screen_attachment(DisplayServerEnums::MAIN_WINDOW_ID);
@@ -265,8 +267,10 @@ void MovieWriter::end() {
 	}
 	print_line(vformat("Done recording movie at path: %s", movie_path));
 
-	const int movie_time_seconds = Engine::get_singleton()->get_frames_drawn() / fps;
-	const int frame_remainder = Engine::get_singleton()->get_frames_drawn() % fps;
+	// komm64: frames the movie holds (frozen frames are not written, see Main::iteration).
+	const uint64_t movie_frames = Engine::get_singleton()->get_script_frames_drawn();
+	const int movie_time_seconds = movie_frames / fps;
+	const int frame_remainder = movie_frames % fps;
 	const String movie_time = vformat("%s:%s:%s:%s",
 			String::num(movie_time_seconds / 3600, 0).pad_zeros(2),
 			String::num((movie_time_seconds % 3600) / 60, 0).pad_zeros(2),

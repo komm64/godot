@@ -5271,7 +5271,11 @@ bool Main::iteration() {
 
 	iterating--;
 
-	if (movie_writer) {
+	// komm64: frames run while k64_io holds the script clock frozen are not
+	// written (picture or audio), the same frames count_process_frame() hides
+	// from scripts, so a recorded boot replay has one movie frame per frame the
+	// game ran, whatever the wall clock did at its pauses.
+	if (movie_writer && !Engine::get_singleton()->snapshot_clock_frozen) {
 		GodotProfileZoneGrouped(_profile_zone, "movie_writer->add_frame");
 		movie_writer->add_frame();
 	}
