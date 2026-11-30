@@ -99,7 +99,7 @@ void MovieWriter::get_supported_extensions(List<String> *r_extensions) const {
 	}
 }
 
-void MovieWriter::begin(const Size2i &p_movie_size, uint32_t p_fps, const String &p_base_path) {
+void MovieWriter::begin(const Size2i &p_movie_size, uint32_t p_fps, const String &p_base_path, bool p_engine_audio) {
 	project_name = GLOBAL_GET("application/config/name");
 	movie_size = p_movie_size;
 
@@ -120,10 +120,15 @@ void MovieWriter::begin(const Size2i &p_movie_size, uint32_t p_fps, const String
 	cpu_time = 0.0f;
 	gpu_time = 0.0f;
 	encoding_time_usec = 0;
+	frames_written = 0;
 
-	mix_rate = get_audio_mix_rate();
-	AudioDriverDummy::get_dummy_singleton()->set_mix_rate(mix_rate);
-	AudioDriverDummy::get_dummy_singleton()->set_speaker_mode(AudioDriver::SpeakerMode(get_audio_speaker_mode()));
+	if (p_engine_audio) {
+		mix_rate = AudioDriverDummy::get_dummy_singleton()->get_mix_rate();
+	} else {
+		mix_rate = get_audio_mix_rate();
+		AudioDriverDummy::get_dummy_singleton()->set_mix_rate(mix_rate);
+		AudioDriverDummy::get_dummy_singleton()->set_speaker_mode(AudioDriver::SpeakerMode(get_audio_speaker_mode()));
+	}
 	fps = p_fps;
 	if ((mix_rate % fps) != 0) {
 		WARN_PRINT("MovieWriter's audio mix rate (" + itos(mix_rate) + ") can not be divided by the recording FPS (" + itos(fps) + "). Audio may go out of sync over time.");
@@ -183,9 +188,11 @@ void MovieWriter::set_extensions_hint() {
 	ProjectSettings::get_singleton()->set_custom_property_info(PropertyInfo(Variant::STRING, "editor/movie_writer/movie_file", PROPERTY_HINT_GLOBAL_SAVE_FILE, ext_hint));
 }
 
-void MovieWriter::add_frame() {
-	const int movie_time_seconds = Engine::get_singleton()->get_frames_drawn() / fps;
-	const int frame_remainder = Engine::get_singleton()->get_frames_drawn() % fps;
+void MovieWriter::add_frame(const int32_t *p_frame_audio) {
+	// komm64: frames the movie holds (frozen frames are not written, see Main::iteration).
+	const uint64_t movie_frames = frames_written;
+	const int movie_time_seconds = movie_frames / fps;
+	const int frame_remainder = movie_frames % fps;
 	const String movie_time = vformat("%s:%s:%s:%s",
 			String::num(movie_time_seconds / 3600, 0).pad_zeros(2),
 			String::num((movie_time_seconds % 3600) / 60, 0).pad_zeros(2),
@@ -194,7 +201,7 @@ void MovieWriter::add_frame() {
 
 	Window *main_window = Window::get_from_id(DisplayServerEnums::MAIN_WINDOW_ID);
 	if (main_window) {
-		main_window->set_title(vformat("MovieWriter: Frame %d (time: %s) - %s", Engine::get_singleton()->get_frames_drawn(), movie_time, project_name));
+		main_window->set_title(vformat("MovieWriter: Frame %d (time: %s) - %s", movie_frames, movie_time, project_name));
 	}
 
 	RID main_vp_rid = RenderingServer::get_singleton()->viewport_find_from_screen_attachment(DisplayServerEnums::MAIN_WINDOW_ID);
@@ -241,10 +248,16 @@ void MovieWriter::add_frame() {
 	cpu_time += RenderingServer::get_singleton()->get_frame_setup_time_cpu();
 	gpu_time += RenderingServer::get_singleton()->viewport_get_measured_render_time_gpu(main_vp_rid);
 
-	AudioDriverDummy::get_dummy_singleton()->mix_audio(mix_rate / fps, audio_mix_buffer.ptr());
+	if (p_frame_audio) {
+		// The frame's own mix (mix_rate / fps samples; begin() warns when that is not whole).
+		memcpy(audio_mix_buffer.ptr(), p_frame_audio, audio_mix_buffer.size() * sizeof(int32_t));
+	} else {
+		AudioDriverDummy::get_dummy_singleton()->mix_audio(mix_rate / fps, audio_mix_buffer.ptr());
+	}
 
 	uint64_t encoding_start_usec = Time::get_singleton()->get_ticks_usec();
 	write_frame(vp_tex, audio_mix_buffer.ptr());
+	frames_written++;
 	uint64_t encoding_end_usec = Time::get_singleton()->get_ticks_usec();
 	encoding_time_usec += encoding_end_usec - encoding_start_usec;
 }
@@ -265,8 +278,10 @@ void MovieWriter::end() {
 	}
 	print_line(vformat("Done recording movie at path: %s", movie_path));
 
-	const int movie_time_seconds = Engine::get_singleton()->get_frames_drawn() / fps;
-	const int frame_remainder = Engine::get_singleton()->get_frames_drawn() % fps;
+	// komm64: frames the movie holds (frozen frames are not written, see Main::iteration).
+	const uint64_t movie_frames = frames_written;
+	const int movie_time_seconds = movie_frames / fps;
+	const int frame_remainder = movie_frames % fps;
 	const String movie_time = vformat("%s:%s:%s:%s",
 			String::num(movie_time_seconds / 3600, 0).pad_zeros(2),
 			String::num((movie_time_seconds % 3600) / 60, 0).pad_zeros(2),
@@ -279,9 +294,9 @@ void MovieWriter::end() {
 			String::num((real_time_seconds % 3600) / 60, 0).pad_zeros(2),
 			String::num(real_time_seconds % 60, 0).pad_zeros(2));
 
-	print_line(vformat("%d frames at %d FPS (movie length: %s), recorded in %s (%d%% of real-time speed).", Engine::get_singleton()->get_frames_drawn(), fps, movie_time, real_time, (float(MAX(1, movie_time_seconds)) / MAX(1, real_time_seconds)) * 100));
-	print_line(vformat("CPU render time: %.2f seconds (average: %.2f ms/frame)", cpu_time / 1000, cpu_time / Engine::get_singleton()->get_frames_drawn()));
-	print_line(vformat("GPU render time: %.2f seconds (average: %.2f ms/frame)", gpu_time / 1000, gpu_time / Engine::get_singleton()->get_frames_drawn()));
-	print_line(vformat("Encoding time: %.2f seconds (average: %.2f ms/frame)", encoding_time_usec / 1000000.f, encoding_time_usec / 1000.f / Engine::get_singleton()->get_frames_drawn()));
+	print_line(vformat("%d frames at %d FPS (movie length: %s), recorded in %s (%d%% of real-time speed).", MAX(uint64_t(1), frames_written), fps, movie_time, real_time, (float(MAX(1, movie_time_seconds)) / MAX(1, real_time_seconds)) * 100));
+	print_line(vformat("CPU render time: %.2f seconds (average: %.2f ms/frame)", cpu_time / 1000, cpu_time / MAX(uint64_t(1), frames_written)));
+	print_line(vformat("GPU render time: %.2f seconds (average: %.2f ms/frame)", gpu_time / 1000, gpu_time / MAX(uint64_t(1), frames_written)));
+	print_line(vformat("Encoding time: %.2f seconds (average: %.2f ms/frame)", encoding_time_usec / 1000000.f, encoding_time_usec / 1000.f / MAX(uint64_t(1), frames_written)));
 	print_line("--------------------------------------------------------------------------------");
 }

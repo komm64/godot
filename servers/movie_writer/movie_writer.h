@@ -48,6 +48,7 @@ class MovieWriter : public Object {
 	float cpu_time = 0.0f;
 	float gpu_time = 0.0f;
 	uint64_t encoding_time_usec = 0;
+	uint64_t frames_written = 0; // komm64: frames skipped while frozen are not counted
 
 	String project_name;
 
@@ -86,8 +87,12 @@ public:
 	static void add_writer(MovieWriter *p_writer);
 	static MovieWriter *find_writer_for_file(const String &p_file);
 
-	void begin(const Size2i &p_movie_size, uint32_t p_fps, const String &p_base_path);
-	void add_frame();
+	// komm64: p_engine_audio: the engine mixes each frame's audio itself, at the
+	// configured mix rate, exactly as it does without Movie Maker (Main's
+	// frame audio), and hands it to add_frame(), so recording does not change
+	// what the game hears (playback positions, finished signals).
+	void begin(const Size2i &p_movie_size, uint32_t p_fps, const String &p_base_path, bool p_engine_audio = false);
+	void add_frame(const int32_t *p_frame_audio = nullptr);
 
 	static void set_extensions_hint();
 
