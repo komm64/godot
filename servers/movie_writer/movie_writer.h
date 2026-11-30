@@ -48,6 +48,7 @@ class MovieWriter : public Object {
 	float cpu_time = 0.0f;
 	float gpu_time = 0.0f;
 	uint64_t encoding_time_usec = 0;
+	uint64_t frames_written = 0; // komm64: frames skipped while frozen are not counted
 
 	String project_name;
 
