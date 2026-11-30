@@ -297,6 +297,10 @@ static MovieWriter *movie_writer = nullptr;
 // mixed so far, and so where AudioServer's mix blocks start, are the same
 // after a load into another process as in the process that saved.
 static bool frame_audio = false;
+// komm64: whether this iteration's process step ran with the script clock
+// running. Movie Maker writes only those frames (picture and audio), so a
+// recorded boot replay has one frame per frame the game ran.
+static bool frame_ran = true;
 static LocalVector<int32_t> frame_audio_buffer;
 
 static void _mix_frame_audio() {
@@ -2878,6 +2882,9 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 		// Always use dummy driver for audio driver (which is last), also in no threaded mode.
 		audio_driver_idx = AudioDriverManager::get_driver_count() - 1;
 		AudioDriverDummy::get_dummy_singleton()->set_use_threads(false);
+		// komm64: mix per frame as without Movie Maker, and record that mix,
+		// so a recorded run hears exactly what an unrecorded one does.
+		frame_audio = true;
 	} else if (fixed_fps > 0 && audio_driver_idx == AudioDriverManager::get_driver_count() - 1) {
 		// komm64: --fixed-fps with the Dummy driver mixes audio per frame.
 		AudioDriverDummy::get_dummy_singleton()->set_use_threads(false);
@@ -4906,7 +4913,7 @@ int Main::start() {
 				movie_size.height = window_height_override;
 			}
 		}
-		movie_writer->begin(movie_size, fixed_fps, Engine::get_singleton()->get_write_movie_path());
+		movie_writer->begin(movie_size, fixed_fps, Engine::get_singleton()->get_write_movie_path(), frame_audio);
 	}
 
 	GDExtensionManager::get_singleton()->startup();
@@ -5185,6 +5192,7 @@ bool Main::iteration() {
 			exit = true;
 		}
 		message_queue->flush();
+		frame_ran = !Engine::get_singleton()->snapshot_clock_frozen;
 		_mix_frame_audio();
 
 #ifndef NAVIGATION_2D_DISABLED
@@ -5271,13 +5279,12 @@ bool Main::iteration() {
 
 	iterating--;
 
-	// komm64: frames run while k64_io holds the script clock frozen are not
-	// written (picture or audio), the same frames count_process_frame() hides
-	// from scripts, so a recorded boot replay has one movie frame per frame the
-	// game ran, whatever the wall clock did at its pauses.
-	if (movie_writer && !Engine::get_singleton()->snapshot_clock_frozen) {
+	// komm64: frames whose process step ran frozen (k64_io holding the game
+	// between inputs) are not written, picture or audio: their number depends
+	// on the wall clock, not on the game.
+	if (movie_writer && frame_ran) {
 		GodotProfileZoneGrouped(_profile_zone, "movie_writer->add_frame");
-		movie_writer->add_frame();
+		movie_writer->add_frame(frame_audio ? frame_audio_buffer.ptr() : nullptr);
 	}
 
 #ifdef TOOLS_ENABLED
