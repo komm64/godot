@@ -92,7 +92,7 @@ public:
 	// frame audio), and hands it to add_frame(), so recording does not change
 	// what the game hears (playback positions, finished signals).
 	void begin(const Size2i &p_movie_size, uint32_t p_fps, const String &p_base_path, bool p_engine_audio = false);
-	void add_frame(const int32_t *p_frame_audio = nullptr);
+	void add_frame(const LocalVector<int32_t> *p_frame_audio = nullptr);
 
 	static void set_extensions_hint();
 

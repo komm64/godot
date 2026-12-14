@@ -5284,7 +5284,7 @@ bool Main::iteration() {
 	// on the wall clock, not on the game.
 	if (movie_writer && frame_ran) {
 		GodotProfileZoneGrouped(_profile_zone, "movie_writer->add_frame");
-		movie_writer->add_frame(frame_audio ? frame_audio_buffer.ptr() : nullptr);
+		movie_writer->add_frame(frame_audio ? &frame_audio_buffer : nullptr);
 	}
 
 #ifdef TOOLS_ENABLED
