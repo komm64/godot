@@ -2151,6 +2151,10 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 	}
 #endif // defined(DEBUG_ENABLED) || defined (TOOLS_ENABLED)
 
+	// Publish the virtual clock before any project scripts run. A field initializer,
+	// autoload or _ready() can read ticks before the first Main::iteration().
+	Engine::get_singleton()->snapshot_virtual_clock_fps = MAX(fixed_fps, 0);
+
 	OS::get_singleton()->_in_editor = editor;
 	if (globals->setup(project_path, main_pack, false, editor) == OK) {
 #ifdef TOOLS_ENABLED
@@ -5025,7 +5029,6 @@ bool Main::iteration() {
 	Engine::get_singleton()->_frame_ticks = ticks;
 	main_timer_sync.set_cpu_ticks_usec(ticks);
 	main_timer_sync.set_fixed_fps(fixed_fps);
-	Engine::get_singleton()->snapshot_virtual_clock_fps = MAX(fixed_fps, 0);
 	// komm64: without a fixed tick, a dropped stall counts as one more frame
 	// of the last frame's length.
 	if (fixed_tick_rate <= 0.0 && Engine::get_singleton()->_drop_pending_ticks) {
