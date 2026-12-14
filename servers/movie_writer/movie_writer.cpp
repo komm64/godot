@@ -30,6 +30,8 @@
 
 #include "movie_writer.h"
 
+#include "movie_writer_audio.h"
+
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/io/dir_access.h"
@@ -122,20 +124,23 @@ void MovieWriter::begin(const Size2i &p_movie_size, uint32_t p_fps, const String
 	encoding_time_usec = 0;
 	frames_written = 0;
 
-	if (p_engine_audio) {
-		mix_rate = AudioDriverDummy::get_dummy_singleton()->get_mix_rate();
-	} else {
-		mix_rate = get_audio_mix_rate();
-		AudioDriverDummy::get_dummy_singleton()->set_mix_rate(mix_rate);
-		AudioDriverDummy::get_dummy_singleton()->set_speaker_mode(AudioDriver::SpeakerMode(get_audio_speaker_mode()));
+	// The encoder owns the output format. Keep the game's mixer unchanged
+	// when Main is providing the samples for each frame.
+	AudioDriverDummy *dummy = AudioDriverDummy::get_dummy_singleton();
+	mix_rate = get_audio_mix_rate();
+	const AudioDriver::SpeakerMode mode = AudioDriver::SpeakerMode(get_audio_speaker_mode());
+	if (!p_engine_audio) {
+		dummy->set_mix_rate(mix_rate);
+		dummy->set_speaker_mode(mode);
 	}
 	fps = p_fps;
 	if ((mix_rate % fps) != 0) {
 		WARN_PRINT("MovieWriter's audio mix rate (" + itos(mix_rate) + ") can not be divided by the recording FPS (" + itos(fps) + "). Audio may go out of sync over time.");
 	}
 
-	audio_channels = AudioDriverDummy::get_dummy_singleton()->get_channels();
-	audio_mix_buffer.resize(mix_rate * audio_channels / fps);
+	audio_channels = p_engine_audio ? dummy->get_total_channels_by_speaker_mode(mode) : dummy->get_channels();
+	// Built-in writers consume a whole number of interleaved frames per image.
+	audio_mix_buffer.resize((mix_rate / fps) * audio_channels);
 
 	write_begin(movie_size, p_fps, p_base_path);
 }
@@ -188,7 +193,7 @@ void MovieWriter::set_extensions_hint() {
 	ProjectSettings::get_singleton()->set_custom_property_info(PropertyInfo(Variant::STRING, "editor/movie_writer/movie_file", PROPERTY_HINT_GLOBAL_SAVE_FILE, ext_hint));
 }
 
-void MovieWriter::add_frame(const int32_t *p_frame_audio) {
+void MovieWriter::add_frame(const LocalVector<int32_t> *p_frame_audio) {
 	// komm64: frames the movie holds (frozen frames are not written, see Main::iteration).
 	const uint64_t movie_frames = frames_written;
 	const int movie_time_seconds = movie_frames / fps;
@@ -249,8 +254,9 @@ void MovieWriter::add_frame(const int32_t *p_frame_audio) {
 	gpu_time += RenderingServer::get_singleton()->viewport_get_measured_render_time_gpu(main_vp_rid);
 
 	if (p_frame_audio) {
-		// The frame's own mix (mix_rate / fps samples; begin() warns when that is not whole).
-		memcpy(audio_mix_buffer.ptr(), p_frame_audio, audio_mix_buffer.size() * sizeof(int32_t));
+		const uint32_t game_channels = AudioDriverDummy::get_dummy_singleton()->get_channels();
+		MovieWriterAudio::convert_block(p_frame_audio->ptr(), p_frame_audio->size() / game_channels, game_channels,
+				audio_mix_buffer.ptr(), audio_mix_buffer.size() / audio_channels, audio_channels);
 	} else {
 		AudioDriverDummy::get_dummy_singleton()->mix_audio(mix_rate / fps, audio_mix_buffer.ptr());
 	}
