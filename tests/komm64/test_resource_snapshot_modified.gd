@@ -31,11 +31,18 @@ func _cleanup_dir(dir_path: String) -> void:
 func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TEST_DIR))
 
-	_test_custom_resource()
-	_test_png_and_image_texture()
-	_test_audio_stream_wav()
-	_test_audited_bulk_resources()
-	_test_packed_scene_and_duplicate()
+	# A script error can abort a case before _check() sees it. Require an
+	# explicit completion from each case, independent of assertion failures.
+	for test in [
+		_test_custom_resource,
+		_test_png_and_image_texture,
+		_test_audio_stream_wav,
+		_test_audited_bulk_resources,
+		_test_packed_scene_and_duplicate,
+	]:
+		if not test.call():
+			printerr("FAIL: ", test.get_method(), " did not complete.")
+			_failures += 1
 
 	_cleanup_dir(TEST_DIR)
 
@@ -47,7 +54,7 @@ func _initialize() -> void:
 		quit(0)
 
 
-func _test_custom_resource() -> void:
+func _test_custom_resource() -> bool:
 	var script_path := TEST_DIR + "/custom_res.gd"
 	var f := FileAccess.open(script_path, FileAccess.WRITE)
 	_check(f != null, "open custom resource script for write")
@@ -116,9 +123,10 @@ func _test_custom_resource() -> void:
 	var cached_again = ResourceLoader.load(threaded_path, "", ResourceLoader.CACHE_MODE_REUSE)
 	_check(cached_again == loaded_threaded, "CACHE_MODE_REUSE returns same cached instance")
 	_check(cached_again.snapshot_is_modified(), "CACHE_MODE_REUSE does not clear modified flag on cache hit")
+	return true
 
 
-func _test_png_and_image_texture() -> void:
+func _test_png_and_image_texture() -> bool:
 	var png_path := TEST_DIR + "/sample.png"
 	var img_src := Image.create(4, 4, false, Image.FORMAT_RGBA8)
 	img_src.fill(Color.RED)
@@ -151,9 +159,10 @@ func _test_png_and_image_texture() -> void:
 	_check(not tex_bin.snapshot_is_modified(), "loaded ImageTexture .res starts unmodified")
 	tex_bin.set_size_override(Vector2i(8, 8))
 	_check(tex_bin.snapshot_is_modified(), "ImageTexture modified after set_size_override()")
+	return true
 
 
-func _test_audio_stream_wav() -> void:
+func _test_audio_stream_wav() -> bool:
 	var wav_src := AudioStreamWAV.new()
 	wav_src.format = AudioStreamWAV.FORMAT_8_BITS
 	wav_src.mix_rate = 22050
@@ -173,9 +182,10 @@ func _test_audio_stream_wav() -> void:
 	_check(not wav_method.snapshot_is_modified(), "loaded AudioStreamWAV starts unmodified (method test)")
 	wav_method.set_data(PackedByteArray([5, 6, 7, 8]))
 	_check(wav_method.snapshot_is_modified(), "AudioStreamWAV modified after set_data() call")
+	return true
 
 
-func _test_audited_bulk_resources() -> void:
+func _test_audited_bulk_resources() -> bool:
 	# ArrayMesh (clear_surfaces)
 	var mesh_src := ArrayMesh.new()
 	var arrays := []
@@ -221,9 +231,10 @@ func _test_audited_bulk_resources() -> void:
 	_check(json_loaded != null and not json_loaded.snapshot_is_modified(), "loaded JSON starts unmodified")
 	_check(json_loaded.parse('{"a": 2}') == OK, "re-parse loaded JSON")
 	_check(json_loaded.snapshot_is_modified(), "JSON modified after parse()")
+	return true
 
 
-func _test_packed_scene_and_duplicate() -> void:
+func _test_packed_scene_and_duplicate() -> bool:
 	# PackedScene (.tscn) with an embedded sub-resource
 	var root := Sprite2D.new()
 	root.name = "Root"
@@ -268,4 +279,4 @@ func _test_packed_scene_and_duplicate() -> void:
 	img_loaded.set_pixel(0, 0, Color.YELLOW)
 	var img_dup_dirty: Image = img_loaded.duplicate()
 	_check(img_dup_dirty.snapshot_is_modified(), "duplicate of modified Image is modified")
-
+	return true
