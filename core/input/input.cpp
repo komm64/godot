@@ -1635,6 +1635,11 @@ void Input::set_ignore_device_input(bool p_ignore) {
 	for (KeyValue<StringName, Input::ActionState> &E : action_states) {
 		if (E.value.cache.pressed) {
 			action_release(E.key);
+		} else {
+			// Below-deadzone stick input still contributes to raw strength and
+			// get_vector(). Forget it without generating a release edge.
+			E.value.device_states.clear();
+			E.value.cache = {};
 		}
 	}
 }
