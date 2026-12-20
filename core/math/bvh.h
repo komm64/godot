@@ -133,6 +133,24 @@ public:
 		return h;
 	}
 
+	// Puts back an item as a save found it. What it pairs with is the caller's to put back, with restore_pair().
+	BVHHandle restore(T *p_userdata, uint32_t p_tree_id, uint32_t p_tree_collision_mask, const BOUNDS &p_expanded_aabb, int p_subindex, bool p_changed) {
+		BVH_LOCKED_FUNCTION
+		BVHHandle h = tree.item_add(p_userdata, true, p_expanded_aabb, p_subindex, p_tree_id, p_tree_collision_mask);
+		if (p_changed) {
+			_add_changed_item(h, p_expanded_aabb, false);
+		}
+		return h;
+	}
+
+	void restore_pair(BVHHandle p_ha, BVHHandle p_hb) {
+		BVH_LOCKED_FUNCTION
+		_pair(p_ha, p_hb);
+	}
+
+	// Whether its pairs are yet to be checked.
+	bool is_changed(BVHHandle p_handle) const { return _get_extra(p_handle).last_updated_tick == _tick; }
+
 	////////////////////////////////////////////////////
 	// wrapper versions that use uint32_t instead of handle
 	// for backward compatibility. Less type safe
@@ -625,6 +643,15 @@ private:
 			}
 		}
 
+		_pair(p_ha, p_hb);
+	}
+
+	void _pair(BVHHandle p_ha, BVHHandle p_hb) {
+		tree._handle_sort(p_ha, p_hb);
+
+		const typename BVHTREE_CLASS::ItemExtra &exa = _get_extra(p_ha);
+		const typename BVHTREE_CLASS::ItemExtra &exb = _get_extra(p_hb);
+
 		// callback
 		void *callback_userdata = nullptr;
 
@@ -637,8 +664,8 @@ private:
 		}
 
 		// new pair! .. only really need to store the userdata on the lower handle, but both have storage so...
-		p_from.add_pair_to(p_hb, callback_userdata);
-		p_to.add_pair_to(p_ha, callback_userdata);
+		tree._pairs[p_ha.id()].add_pair_to(p_hb, callback_userdata);
+		tree._pairs[p_hb.id()].add_pair_to(p_ha, callback_userdata);
 	}
 
 	// if we remove an item, we need to immediately remove the pairs, to prevent reading the pair after deletion

@@ -123,7 +123,7 @@ jobs:
 
       - name: Extract pre-built AccessKit
         shell: bash
-        run: unzip -o accesskit-c-0.21.2/accesskit_c.zip
+        run: python -m zipfile -e accesskit-c-0.21.2/accesskit_c.zip .
 
       - name: Compilation
         uses: ./.github/actions/godot-build

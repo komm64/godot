@@ -32,10 +32,14 @@
 
 #include "godot_collision_object_2d.h"
 
+BVHHandle GodotBroadPhase2DBVH::_handle(ID p_id) {
+	BVHHandle handle;
+	handle.set(p_id - 1);
+	return handle;
+}
+
 GodotBroadPhase2D::ID GodotBroadPhase2DBVH::create(GodotCollisionObject2D *p_object, int p_subindex, const Rect2 &p_aabb, bool p_static) {
-	uint32_t tree_id = p_static ? TREE_STATIC : TREE_DYNAMIC;
-	uint32_t tree_collision_mask = p_static ? TREE_FLAG_DYNAMIC : (TREE_FLAG_STATIC | TREE_FLAG_DYNAMIC);
-	ID oid = bvh.create(p_object, true, tree_id, tree_collision_mask, p_aabb, p_subindex); // Pair everything, don't care?
+	ID oid = bvh.create(p_object, true, _tree_id(p_static), _tree_collision_mask(p_static), p_aabb, p_subindex); // Pair everything, don't care?
 	return oid + 1;
 }
 
@@ -46,9 +50,7 @@ void GodotBroadPhase2DBVH::move(ID p_id, const Rect2 &p_aabb) {
 
 void GodotBroadPhase2DBVH::set_static(ID p_id, bool p_static) {
 	ERR_FAIL_COND(!p_id);
-	uint32_t tree_id = p_static ? TREE_STATIC : TREE_DYNAMIC;
-	uint32_t tree_collision_mask = p_static ? TREE_FLAG_DYNAMIC : (TREE_FLAG_STATIC | TREE_FLAG_DYNAMIC);
-	bvh.set_tree(p_id - 1, tree_id, tree_collision_mask, false);
+	bvh.set_tree(p_id - 1, _tree_id(p_static), _tree_collision_mask(p_static), false);
 }
 
 void GodotBroadPhase2DBVH::remove(ID p_id) {
@@ -112,6 +114,27 @@ void GodotBroadPhase2DBVH::set_unpair_callback(UnpairCallback p_unpair_callback,
 
 void GodotBroadPhase2DBVH::update() {
 	bvh.update();
+}
+
+Rect2 GodotBroadPhase2DBVH::get_bounds(ID p_id) {
+	ERR_FAIL_COND_V(!p_id, Rect2());
+	Rect2 bounds;
+	bvh.item_get_AABB(_handle(p_id), bounds);
+	return bounds;
+}
+
+bool GodotBroadPhase2DBVH::is_changed(ID p_id) const {
+	ERR_FAIL_COND_V(!p_id, false);
+	return bvh.is_changed(_handle(p_id));
+}
+
+GodotBroadPhase2D::ID GodotBroadPhase2DBVH::restore(GodotCollisionObject2D *p_object, int p_subindex, const Rect2 &p_bounds, bool p_static, bool p_changed) {
+	return bvh.restore(p_object, _tree_id(p_static), _tree_collision_mask(p_static), p_bounds, p_subindex, p_changed) + 1;
+}
+
+void GodotBroadPhase2DBVH::restore_pair(ID p_a, ID p_b) {
+	ERR_FAIL_COND(!p_a || !p_b);
+	bvh.restore_pair(_handle(p_a), _handle(p_b));
 }
 
 GodotBroadPhase2D *GodotBroadPhase2DBVH::_create() {

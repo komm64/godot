@@ -171,8 +171,8 @@ void GodotStep2D::step(GodotSpace2D *p_space, real_t p_delta) {
 	const SelfList<GodotArea2D>::List &aml = p_space->get_moved_area_list();
 
 	while (aml.first()) {
-		for (GodotConstraint2D *E : aml.first()->self()->get_constraints()) {
-			GodotConstraint2D *constraint = E;
+		for (const KeyValue<Vector4i, GodotConstraint2D *> &E : aml.first()->self()->get_constraints()) {
+			GodotConstraint2D *constraint = E.value;
 			if (constraint->get_island_step() == _step) {
 				continue;
 			}

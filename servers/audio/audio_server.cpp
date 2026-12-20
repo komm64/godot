@@ -1431,6 +1431,28 @@ void AudioServer::set_playback_pitch_scale(Ref<AudioStreamPlayback> p_playback, 
 	playback_node->pitch_scale.set(p_pitch_scale);
 }
 
+// A user pause fades over one mix. A snapshot of an already paused stream
+// has spent that mix, so do not request another one when restoring it.
+bool AudioServer::snapshot_is_pause_pending(Ref<AudioStreamPlayback> p_playback) {
+	AudioStreamPlaybackListNode *node = _find_playback_list_node(p_playback);
+	return node && node->state.load() == AudioStreamPlaybackListNode::FADE_OUT_TO_PAUSE;
+}
+
+void AudioServer::snapshot_restore_paused(Ref<AudioStreamPlayback> p_playback) {
+	AudioStreamPlaybackListNode *node = _find_playback_list_node(p_playback);
+	if (!node) {
+		return;
+	}
+
+	// Snapshot restore holds the mixer lock. Never revive a stopped stream.
+	AudioStreamPlaybackListNode::PlaybackState state = node->state.load();
+	while (state == AudioStreamPlaybackListNode::PLAYING || state == AudioStreamPlaybackListNode::FADE_OUT_TO_PAUSE) {
+		if (node->state.compare_exchange_strong(state, AudioStreamPlaybackListNode::PAUSED)) {
+			break;
+		}
+	}
+}
+
 void AudioServer::set_playback_paused(Ref<AudioStreamPlayback> p_playback, bool p_paused) {
 	ERR_FAIL_COND(p_playback.is_null());
 

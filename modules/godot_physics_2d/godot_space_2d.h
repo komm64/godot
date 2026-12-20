@@ -88,6 +88,7 @@ private:
 	static void _broadphase_unpair(GodotCollisionObject2D *A, int p_subindex_A, GodotCollisionObject2D *B, int p_subindex_B, void *p_data, void *p_self);
 
 	HashSet<GodotCollisionObject2D *> objects;
+	int next_order = 0;
 
 	GodotArea2D *area = nullptr;
 
@@ -124,6 +125,7 @@ private:
 	int contact_debug_count = 0;
 
 	friend class GodotPhysicsDirectSpaceState2D;
+	friend class GodotSnapshot2D;
 
 public:
 	_FORCE_INLINE_ void set_self(const RID &p_self) { self = p_self; }

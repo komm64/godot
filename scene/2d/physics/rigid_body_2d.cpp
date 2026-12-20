@@ -596,6 +596,16 @@ TypedArray<Node2D> RigidBody2D::get_colliding_bodies() const {
 	return ret;
 }
 
+void RigidBody2D::_clear_contacts() {
+	for (const KeyValue<ObjectID, BodyState> &E : contact_monitor->body_map) {
+		if (Node *node = ObjectDB::get_instance<Node>(E.key)) {
+			node->disconnect(SceneStringName(tree_entered), callable_mp(this, &RigidBody2D::_body_enter_tree));
+			node->disconnect(SceneStringName(tree_exiting), callable_mp(this, &RigidBody2D::_body_exit_tree));
+		}
+	}
+	contact_monitor->body_map.clear();
+}
+
 void RigidBody2D::set_contact_monitor(bool p_enabled) {
 	if (p_enabled == is_contact_monitor_enabled()) {
 		return;
@@ -604,17 +614,7 @@ void RigidBody2D::set_contact_monitor(bool p_enabled) {
 	if (!p_enabled) {
 		ERR_FAIL_COND_MSG(contact_monitor->locked, "Can't disable contact monitoring during in/out callback. Use call_deferred(\"set_contact_monitor\", false) instead.");
 
-		for (const KeyValue<ObjectID, BodyState> &E : contact_monitor->body_map) {
-			//clean up mess
-			Object *obj = ObjectDB::get_instance(E.key);
-			Node *node = Object::cast_to<Node>(obj);
-
-			if (node) {
-				node->disconnect(SceneStringName(tree_entered), callable_mp(this, &RigidBody2D::_body_enter_tree));
-				node->disconnect(SceneStringName(tree_exiting), callable_mp(this, &RigidBody2D::_body_exit_tree));
-			}
-		}
-
+		_clear_contacts();
 		memdelete(contact_monitor);
 		contact_monitor = nullptr;
 	} else {
@@ -657,7 +657,56 @@ PackedStringArray RigidBody2D::get_configuration_warnings() const {
 	return warnings;
 }
 
+// komm64: what is being touched, as told by the signals so far (see Area2D).
+Dictionary RigidBody2D::snapshot_get_state() const {
+	Dictionary out;
+	if (!contact_monitor) {
+		return out;
+	}
+	Array touching;
+	for (const KeyValue<ObjectID, BodyState> &E : contact_monitor->body_map) {
+		PackedInt32Array shapes;
+		for (int i = 0; i < E.value.shapes.size(); i++) {
+			shapes.push_back(E.value.shapes[i].body_shape);
+			shapes.push_back(E.value.shapes[i].local_shape);
+		}
+		touching.push_back(Array{ ObjectDB::get_instance(E.key), E.value.rid, E.value.in_scene, shapes });
+	}
+	out["rigid_body_2d"] = touching;
+	return out;
+}
+
+Error RigidBody2D::snapshot_set_state(const Dictionary &p_state) {
+	if (!contact_monitor || !p_state.has("rigid_body_2d")) {
+		return OK;
+	}
+	ERR_FAIL_COND_V_MSG(contact_monitor->locked, ERR_LOCKED, "Can't load the contacts during in/out callback.");
+	_clear_contacts();
+	for (const Variant &v : (Array)p_state["rigid_body_2d"]) {
+		const Array saved = v;
+		Object *object = saved[0];
+		if (!object) {
+			continue;
+		}
+		const ObjectID id = object->get_instance_id();
+		BodyState &state = contact_monitor->body_map[id];
+		state.rid = saved[1];
+		state.in_scene = saved[2];
+		const PackedInt32Array shapes = saved[3];
+		for (int i = 0; i + 1 < shapes.size(); i += 2) {
+			state.shapes.insert(ShapePair(shapes[i], shapes[i + 1]));
+		}
+		if (Node *node = Object::cast_to<Node>(object)) {
+			node->connect(SceneStringName(tree_entered), callable_mp(this, &RigidBody2D::_body_enter_tree).bind(id));
+			node->connect(SceneStringName(tree_exiting), callable_mp(this, &RigidBody2D::_body_exit_tree).bind(id));
+		}
+	}
+	return OK;
+}
+
 void RigidBody2D::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("snapshot_get_state"), &RigidBody2D::snapshot_get_state);
+	ClassDB::bind_method(D_METHOD("snapshot_set_state", "state"), &RigidBody2D::snapshot_set_state);
 	ClassDB::bind_method(D_METHOD("set_mass", "mass"), &RigidBody2D::set_mass);
 	ClassDB::bind_method(D_METHOD("get_mass"), &RigidBody2D::get_mass);
 

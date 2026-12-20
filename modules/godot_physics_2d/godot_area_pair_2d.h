@@ -35,6 +35,8 @@
 #include "godot_constraint_2d.h"
 
 class GodotAreaPair2D : public GodotConstraint2D {
+	friend class GodotSnapshot2D;
+
 	GodotBody2D *body = nullptr;
 	GodotArea2D *area = nullptr;
 	int body_shape = 0;
@@ -45,6 +47,8 @@ class GodotAreaPair2D : public GodotConstraint2D {
 	bool body_has_attached_area = false;
 
 public:
+	virtual Vector4i get_key() const override { return _make_key(body, body_shape, area, area_shape); }
+
 	virtual bool setup(real_t p_step) override;
 	virtual bool pre_solve(real_t p_step) override;
 	virtual void solve(real_t p_step) override;
@@ -54,6 +58,8 @@ public:
 };
 
 class GodotArea2Pair2D : public GodotConstraint2D {
+	friend class GodotSnapshot2D;
+
 	GodotArea2D *area_a = nullptr;
 	GodotArea2D *area_b = nullptr;
 	int shape_a = 0;
@@ -66,6 +72,8 @@ class GodotArea2Pair2D : public GodotConstraint2D {
 	bool area_b_monitorable;
 
 public:
+	virtual Vector4i get_key() const override { return _make_key(area_a, shape_a, area_b, shape_b); }
+
 	virtual bool setup(real_t p_step) override;
 	virtual bool pre_solve(real_t p_step) override;
 	virtual void solve(real_t p_step) override;
