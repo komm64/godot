@@ -694,13 +694,6 @@
 				Sets the [CanvasItem]'s Z index, i.e. its draw order (lower indexes are drawn first).
 			</description>
 		</method>
-		<method name="canvas_item_snapshot_set_notifier_visible">
-			<return type="void" />
-			<param index="0" name="item" type="RID" />
-			<description>
-				Counts the visibility notifier of the canvas item [param item] as seen already: no enter callback is called for it, and the exit callback is if it is not drawn in the next frame. Used by savestate systems.
-			</description>
-		</method>
 		<method name="canvas_item_transform_physics_interpolation">
 			<return type="void" />
 			<param index="0" name="item" type="RID" />
@@ -2077,13 +2070,6 @@
 			<param index="1" name="visible" type="bool" />
 			<description>
 				Sets whether an instance is drawn or not. Equivalent to [member Node3D.visible].
-			</description>
-		</method>
-		<method name="instance_snapshot_set_notifier_visible">
-			<return type="void" />
-			<param index="0" name="instance" type="RID" />
-			<description>
-				Counts the visibility notifier [param instance] as seen already: no enter callback is called for it, and the exit callback is if it is not drawn in the next frame. Used by savestate systems.
 			</description>
 		</method>
 		<method name="instance_teleport">
@@ -3800,26 +3786,10 @@
 				Returns every global shader parameter, by name, as [code]{"type": GlobalShaderParameterType, "value": value}[/code], including those added at runtime. Unlike [method global_shader_parameter_get], it works outside the editor, for a save to read the values once. Part of the k64 snapshot API.
 			</description>
 		</method>
-		<method name="snapshot_get_particles_state">
-			<return type="Dictionary" />
-			<param index="0" name="particles" type="RID" />
-			<description>
-				Returns what the simulation of [param particles] holds: the particles themselves, the history their trails are drawn from, and where the emission cycle is. Pass it to [method snapshot_set_particles_state] to go on from there, for example after loading a save. Empty before the particles have been processed, and on the Compatibility renderer, where it is not kept.
-			</description>
-		</method>
 		<method name="snapshot_get_shader_time" qualifiers="const">
 			<return type="float" />
 			<description>
 				Returns the time shaders read as [code]TIME[/code].
-			</description>
-		</method>
-		<method name="snapshot_set_particles_state">
-			<return type="void" />
-			<param index="0" name="particles" type="RID" />
-			<param index="1" name="state" type="Dictionary" />
-			<description>
-				Sets back what [method snapshot_get_particles_state] returned, after the particles' settings are set. A state that does not fit them (another amount, other trails) is left out, and the particles start again.
-				2D particles that collide with the canvas SDF also need [code]"render_target"[/code] in [param state]: the render target of the viewport they are drawn in ([method viewport_get_render_target]), whose SDF they collide with. It is not part of the saved state.
 			</description>
 		</method>
 		<method name="snapshot_set_shader_time">
@@ -4565,40 +4535,10 @@
 				If set to [constant RenderingServer.VIEWPORT_VRS_UPDATE_ONCE], the input texture is copied once and the mode is changed to [constant RenderingServer.VIEWPORT_VRS_UPDATE_DISABLED].
 			</description>
 		</method>
-		<method name="viewport_snapshot_clear_render_target">
-			<return type="int" enum="Error" />
-			<param index="0" name="viewport" type="RID" />
-			<param index="1" name="color" type="Color" />
-			<description>
-				Clears the viewport render target immediately without changing viewport update or clear modes. Intended for snapshot/save systems.
-			</description>
-		</method>
 		<method name="viewport_snapshot_get_active_order" qualifiers="const">
 			<return type="RID[]" />
 			<description>
 				Returns the active viewports in the order they became active, for savestate systems. Viewports that share a parent are drawn in this order.
-			</description>
-		</method>
-		<method name="viewport_snapshot_get_clear_mode" qualifiers="const">
-			<return type="int" enum="RenderingServer.ViewportClearMode" />
-			<param index="0" name="viewport" type="RID" />
-			<description>
-				Returns the viewport's clear mode as the server holds it now, for savestate systems. A [constant VIEWPORT_CLEAR_ONLY_NEXT_FRAME] viewport reports [constant VIEWPORT_CLEAR_NEVER] once it has cleared.
-			</description>
-		</method>
-		<method name="viewport_snapshot_read_render_target">
-			<return type="Image" />
-			<param index="0" name="viewport" type="RID" />
-			<description>
-				Returns the viewport's render target as it holds it, at its full precision, for savestate systems: an opaque render target of the Compatibility renderer (10 bits per color) comes back as [constant Image.FORMAT_RGBAH]. [method viewport_snapshot_write_render_target] takes it back unchanged.
-			</description>
-		</method>
-		<method name="viewport_snapshot_write_render_target">
-			<return type="int" enum="Error" />
-			<param index="0" name="viewport" type="RID" />
-			<param index="1" name="image" type="Image" />
-			<description>
-				Writes [param image] directly into the viewport render target when supported. The image must match the current render-target size.
 			</description>
 		</method>
 		<method name="visibility_notifier_create">

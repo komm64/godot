@@ -33,6 +33,8 @@
 #include "scene/3d/physics/kinematic_collision_3d.h"
 #include "scene/3d/physics/physics_body_3d.h"
 
+class SnapshotFields;
+
 class CharacterBody3D : public PhysicsBody3D {
 	GDCLASS(CharacterBody3D, PhysicsBody3D);
 
@@ -117,6 +119,8 @@ public:
 	CharacterBody3D();
 
 private:
+	void _snapshot_fields(SnapshotFields &p_f); // komm64
+
 	real_t margin = 0.001;
 	MotionMode motion_mode = MOTION_MODE_GROUNDED;
 	PlatformOnLeave platform_on_leave = PLATFORM_ON_LEAVE_ADD_VELOCITY;

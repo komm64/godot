@@ -571,7 +571,6 @@ public:
 	bool is_using_hdr_2d() const;
 
 	Ref<ViewportTexture> get_texture() const;
-	Error snapshot_clear_render_target(const Color &p_color = Color(0, 0, 0, 0));
 	Error snapshot_write_render_target(const Ref<Image> &p_image);
 	Ref<Image> snapshot_read_render_target();
 

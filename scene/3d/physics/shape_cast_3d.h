@@ -36,6 +36,8 @@
 
 class CollisionObject3D;
 
+class SnapshotFields;
+
 class ShapeCast3D : public Node3D {
 	GDCLASS(ShapeCast3D, Node3D);
 
@@ -143,6 +145,11 @@ public:
 
 	Dictionary snapshot_get_state() const override; // komm64
 	Error snapshot_set_state(const Dictionary &p_state) override;
+
+private:
+	void _snapshot_fields(SnapshotFields &p_f); // komm64
+
+public:
 
 	virtual PackedStringArray get_configuration_warnings() const override;
 };
