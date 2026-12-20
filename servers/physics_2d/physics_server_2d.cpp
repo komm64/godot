@@ -626,29 +626,72 @@ bool PhysicsServer2D::_body_test_motion(RID p_body, RequiredParam<PhysicsTestMot
 	return body_test_motion(p_body, p_parameters->get_parameters(), result_ptr);
 }
 
+RID PhysicsServer2D::_add_script_object(const RID &p_rid, const char *p_creator) {
+	MutexLock lock(script_objects_mutex);
+	script_objects.insert(p_rid, StringName(p_creator));
+	return p_rid;
+}
+
+#define SCRIPT_CREATE(m_name) \
+	RID PhysicsServer2D::_##m_name##_create_bind() { \
+		return _add_script_object(m_name##_create(), #m_name "_create"); \
+	}
+
+SCRIPT_CREATE(world_boundary_shape)
+SCRIPT_CREATE(separation_ray_shape)
+SCRIPT_CREATE(segment_shape)
+SCRIPT_CREATE(circle_shape)
+SCRIPT_CREATE(rectangle_shape)
+SCRIPT_CREATE(capsule_shape)
+SCRIPT_CREATE(convex_polygon_shape)
+SCRIPT_CREATE(concave_polygon_shape)
+SCRIPT_CREATE(space)
+SCRIPT_CREATE(area)
+SCRIPT_CREATE(body)
+SCRIPT_CREATE(joint)
+
+#undef SCRIPT_CREATE
+
+void PhysicsServer2D::_free_rid_bind(RID p_rid) {
+	{
+		MutexLock lock(script_objects_mutex);
+		script_objects.erase(p_rid);
+	}
+	free_rid(p_rid);
+}
+
+Dictionary PhysicsServer2D::snapshot_get_script_objects() const {
+	MutexLock lock(script_objects_mutex);
+	Dictionary ret;
+	for (const KeyValue<RID, StringName> &E : script_objects) {
+		ret[E.key] = E.value;
+	}
+	return ret;
+}
+
 void PhysicsServer2D::_bind_methods() {
-	ClassDB::bind_method(D_METHOD("world_boundary_shape_create"), &PhysicsServer2D::world_boundary_shape_create);
-	ClassDB::bind_method(D_METHOD("separation_ray_shape_create"), &PhysicsServer2D::separation_ray_shape_create);
-	ClassDB::bind_method(D_METHOD("segment_shape_create"), &PhysicsServer2D::segment_shape_create);
-	ClassDB::bind_method(D_METHOD("circle_shape_create"), &PhysicsServer2D::circle_shape_create);
-	ClassDB::bind_method(D_METHOD("rectangle_shape_create"), &PhysicsServer2D::rectangle_shape_create);
-	ClassDB::bind_method(D_METHOD("capsule_shape_create"), &PhysicsServer2D::capsule_shape_create);
-	ClassDB::bind_method(D_METHOD("convex_polygon_shape_create"), &PhysicsServer2D::convex_polygon_shape_create);
-	ClassDB::bind_method(D_METHOD("concave_polygon_shape_create"), &PhysicsServer2D::concave_polygon_shape_create);
+	ClassDB::bind_method(D_METHOD("world_boundary_shape_create"), &PhysicsServer2D::_world_boundary_shape_create_bind);
+	ClassDB::bind_method(D_METHOD("separation_ray_shape_create"), &PhysicsServer2D::_separation_ray_shape_create_bind);
+	ClassDB::bind_method(D_METHOD("segment_shape_create"), &PhysicsServer2D::_segment_shape_create_bind);
+	ClassDB::bind_method(D_METHOD("circle_shape_create"), &PhysicsServer2D::_circle_shape_create_bind);
+	ClassDB::bind_method(D_METHOD("rectangle_shape_create"), &PhysicsServer2D::_rectangle_shape_create_bind);
+	ClassDB::bind_method(D_METHOD("capsule_shape_create"), &PhysicsServer2D::_capsule_shape_create_bind);
+	ClassDB::bind_method(D_METHOD("convex_polygon_shape_create"), &PhysicsServer2D::_convex_polygon_shape_create_bind);
+	ClassDB::bind_method(D_METHOD("concave_polygon_shape_create"), &PhysicsServer2D::_concave_polygon_shape_create_bind);
 
 	ClassDB::bind_method(D_METHOD("shape_set_data", "shape", "data"), &PhysicsServer2D::shape_set_data);
 
 	ClassDB::bind_method(D_METHOD("shape_get_type", "shape"), &PhysicsServer2D::shape_get_type);
 	ClassDB::bind_method(D_METHOD("shape_get_data", "shape"), &PhysicsServer2D::shape_get_data);
 
-	ClassDB::bind_method(D_METHOD("space_create"), &PhysicsServer2D::space_create);
+	ClassDB::bind_method(D_METHOD("space_create"), &PhysicsServer2D::_space_create_bind);
 	ClassDB::bind_method(D_METHOD("space_set_active", "space", "active"), &PhysicsServer2D::space_set_active);
 	ClassDB::bind_method(D_METHOD("space_is_active", "space"), &PhysicsServer2D::space_is_active);
 	ClassDB::bind_method(D_METHOD("space_set_param", "space", "param", "value"), &PhysicsServer2D::space_set_param);
 	ClassDB::bind_method(D_METHOD("space_get_param", "space", "param"), &PhysicsServer2D::space_get_param);
 	ClassDB::bind_method(D_METHOD("space_get_direct_state", "space"), &PhysicsServer2D::space_get_direct_state);
 
-	ClassDB::bind_method(D_METHOD("area_create"), &PhysicsServer2D::area_create);
+	ClassDB::bind_method(D_METHOD("area_create"), &PhysicsServer2D::_area_create_bind);
 	ClassDB::bind_method(D_METHOD("area_set_space", "area", "space"), &PhysicsServer2D::area_set_space);
 	ClassDB::bind_method(D_METHOD("area_get_space", "area"), &PhysicsServer2D::area_get_space);
 
@@ -686,7 +729,7 @@ void PhysicsServer2D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("area_set_area_monitor_callback", "area", "callback"), &PhysicsServer2D::area_set_area_monitor_callback);
 	ClassDB::bind_method(D_METHOD("area_set_monitorable", "area", "monitorable"), &PhysicsServer2D::area_set_monitorable);
 
-	ClassDB::bind_method(D_METHOD("body_create"), &PhysicsServer2D::body_create);
+	ClassDB::bind_method(D_METHOD("body_create"), &PhysicsServer2D::_body_create_bind);
 
 	ClassDB::bind_method(D_METHOD("body_set_space", "body", "space"), &PhysicsServer2D::body_set_space);
 	ClassDB::bind_method(D_METHOD("body_get_space", "body"), &PhysicsServer2D::body_get_space);
@@ -773,7 +816,7 @@ void PhysicsServer2D::_bind_methods() {
 
 	/* JOINT API */
 
-	ClassDB::bind_method(D_METHOD("joint_create"), &PhysicsServer2D::joint_create);
+	ClassDB::bind_method(D_METHOD("joint_create"), &PhysicsServer2D::_joint_create_bind);
 
 	ClassDB::bind_method(D_METHOD("joint_clear", "joint"), &PhysicsServer2D::joint_clear);
 
@@ -798,7 +841,13 @@ void PhysicsServer2D::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("joint_get_type", "joint"), &PhysicsServer2D::joint_get_type);
 
-	ClassDB::bind_method(D_METHOD("free_rid", "rid"), &PhysicsServer2D::free_rid);
+	ClassDB::bind_method(D_METHOD("free_rid", "rid"), &PhysicsServer2D::_free_rid_bind);
+
+	ClassDB::bind_method(D_METHOD("snapshot_get_script_objects"), &PhysicsServer2D::snapshot_get_script_objects);
+	ClassDB::bind_method(D_METHOD("snapshot_get_object", "rid"), &PhysicsServer2D::snapshot_get_object);
+	ClassDB::bind_method(D_METHOD("snapshot_set_object", "rid", "state"), &PhysicsServer2D::snapshot_set_object);
+	ClassDB::bind_method(D_METHOD("space_snapshot_get_state", "space"), &PhysicsServer2D::space_snapshot_get_state);
+	ClassDB::bind_method(D_METHOD("space_snapshot_set_state", "space", "owners", "state"), &PhysicsServer2D::space_snapshot_set_state);
 
 	ClassDB::bind_method(D_METHOD("set_active", "active"), &PhysicsServer2D::set_active);
 

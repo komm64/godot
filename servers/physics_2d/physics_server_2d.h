@@ -32,6 +32,8 @@
 
 #include "core/io/resource.h"
 #include "core/object/ref_counted.h"
+#include "core/os/mutex.h"
+#include "core/templates/hash_map.h"
 
 constexpr int MAX_CONTACTS_REPORTED_2D_MAX = 4096;
 
@@ -214,6 +216,26 @@ class PhysicsServer2D : public Object {
 	GDCLASS(PhysicsServer2D, Object);
 
 	static PhysicsServer2D *singleton;
+
+	// Objects made through the bound methods, so by a script and not by a node, in creation order.
+	// Each one maps to the bound method that makes another of its kind.
+	mutable Mutex script_objects_mutex;
+	HashMap<RID, StringName> script_objects;
+
+	RID _add_script_object(const RID &p_rid, const char *p_creator);
+	RID _world_boundary_shape_create_bind();
+	RID _separation_ray_shape_create_bind();
+	RID _segment_shape_create_bind();
+	RID _circle_shape_create_bind();
+	RID _rectangle_shape_create_bind();
+	RID _capsule_shape_create_bind();
+	RID _convex_polygon_shape_create_bind();
+	RID _concave_polygon_shape_create_bind();
+	RID _space_create_bind();
+	RID _area_create_bind();
+	RID _body_create_bind();
+	RID _joint_create_bind();
+	void _free_rid_bind(RID p_rid);
 
 	virtual bool _body_test_motion(RID p_body, RequiredParam<PhysicsTestMotionParameters2D> rp_parameters, const Ref<PhysicsTestMotionResult2D> &p_result = Ref<PhysicsTestMotionResult2D>());
 
@@ -601,6 +623,20 @@ public:
 	/* MISC */
 
 	virtual void free_rid(RID p_rid) = 0;
+
+	/* SNAPSHOT */
+
+	// RID -> name of the method that creates it, oldest first.
+	Dictionary snapshot_get_script_objects() const;
+	// Everything the object holds between two steps. Empty if the server cannot tell or the RID is not alive.
+	virtual Dictionary snapshot_get_object(RID p_rid) { return Dictionary(); }
+	// Gives a newly created object what snapshot_get_object() returned.
+	virtual void snapshot_set_object(RID p_rid, const Dictionary &p_state) {}
+
+	// What a space holds between two steps, with the IDs of the instances in it apart, as they are others after a load.
+	virtual Dictionary space_snapshot_get_state(RID p_space) { return Dictionary(); }
+	// False if the space does not hold the same objects.
+	virtual bool space_snapshot_set_state(RID p_space, const PackedInt64Array &p_owners, const PackedByteArray &p_state) { return false; }
 #ifndef DISABLE_DEPRECATED
 	[[deprecated("Use `free_rid()` instead.")]] void free(RID p_rid) {
 		free_rid(p_rid);

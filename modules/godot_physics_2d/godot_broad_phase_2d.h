@@ -63,5 +63,12 @@ public:
 
 	virtual void update() = 0;
 
+	// What a save holds of an item: its bounds, which keep a margin, and whether its pairs are yet to be checked.
+	virtual Rect2 get_bounds(ID p_id) = 0;
+	virtual bool is_changed(ID p_id) const = 0;
+	// An item put back pairs with nothing until update(), but for the pairs put back as well.
+	virtual ID restore(GodotCollisionObject2D *p_object, int p_subindex, const Rect2 &p_bounds, bool p_static, bool p_changed) = 0;
+	virtual void restore_pair(ID p_a, ID p_b) = 0;
+
 	virtual ~GodotBroadPhase2D() {}
 };

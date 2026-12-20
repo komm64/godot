@@ -3753,6 +3753,14 @@ TEST_CASE("[SceneTree][CodeEdit] completion") {
 		CHECK(code_edit->get_auto_brace_completion_pairs()[";"] == "'");
 		CHECK(code_edit->get_auto_brace_completion_pairs()["'''"] == "'''");
 
+		// Longer keys take precedence, while keys of the same length keep
+		// their order even when the getter's result is assigned again.
+		const Dictionary saved_pairs = code_edit->get_auto_brace_completion_pairs();
+		CHECK(saved_pairs.keys() == Array({"'''", "[", "'", ";"}));
+		code_edit->set_auto_brace_completion_pairs(saved_pairs);
+		CHECK(code_edit->get_auto_brace_completion_pairs().keys() == saved_pairs.keys());
+		CHECK(code_edit->get_auto_brace_completion_pairs() == saved_pairs);
+
 		ERR_PRINT_OFF;
 
 		/* No duplicate start keys. */

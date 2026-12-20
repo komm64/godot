@@ -375,6 +375,9 @@ Dictionary AudioStreamPlayerInternal::snapshot_get_state(const Ref<AudioStreamPl
 		}
 		if (pb_paused) {
 			entry["paused"] = true;
+			if (AudioServer::get_singleton()->snapshot_is_pause_pending(playback)) {
+				entry["pause_pending"] = true;
+			}
 		}
 		playbacks.push_back(entry);
 	}
@@ -422,7 +425,11 @@ Error AudioStreamPlayerInternal::snapshot_set_state(const Dictionary &p_state, c
 				}
 			}
 			if (!starting && entry.get("paused", false) && pb.is_valid()) {
-				AudioServer::get_singleton()->set_playback_paused(pb, true);
+				if (entry.get("pause_pending", false)) {
+					AudioServer::get_singleton()->set_playback_paused(pb, true);
+				} else {
+					AudioServer::get_singleton()->snapshot_restore_paused(pb);
+				}
 				if (_is_sample() && pb->get_sample_playback().is_valid()) {
 					AudioServer::get_singleton()->set_sample_playback_pause(pb->get_sample_playback(), true);
 				}

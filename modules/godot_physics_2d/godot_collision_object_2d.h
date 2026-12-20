@@ -45,11 +45,14 @@ public:
 	};
 
 private:
+	friend class GodotSnapshot2D;
+
 	Type type;
 	RID self;
 	ObjectID instance_id;
 	ObjectID canvas_instance_id;
 	bool pickable = true;
+	int order = 0; // When it entered the space, next to the others in there.
 
 	struct Shape {
 		Transform2D xform;
@@ -105,6 +108,9 @@ public:
 	_FORCE_INLINE_ ObjectID get_canvas_instance_id() const { return canvas_instance_id; }
 
 	void _shape_changed() override;
+
+	_FORCE_INLINE_ void set_order(int p_order) { order = p_order; }
+	_FORCE_INLINE_ int get_order() const { return order; }
 
 	_FORCE_INLINE_ Type get_type() const { return type; }
 	void add_shape(GodotShape2D *p_shape, const Transform2D &p_transform = Transform2D(), bool p_disabled = false);

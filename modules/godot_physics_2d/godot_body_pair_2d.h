@@ -34,6 +34,8 @@
 #include "godot_constraint_2d.h"
 
 class GodotBodyPair2D : public GodotConstraint2D {
+	friend class GodotSnapshot2D;
+
 	enum {
 		MAX_CONTACTS = 2
 	};
@@ -89,6 +91,8 @@ class GodotBodyPair2D : public GodotConstraint2D {
 	_FORCE_INLINE_ void _contact_added_callback(const Vector2 &p_point_A, const Vector2 &p_point_B);
 
 public:
+	virtual Vector4i get_key() const override { return _make_key(A, shape_A, B, shape_B); }
+
 	virtual bool setup(real_t p_step) override;
 	virtual bool pre_solve(real_t p_step) override;
 	virtual void solve(real_t p_step) override;
