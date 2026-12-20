@@ -130,6 +130,7 @@ private:
 	void _body_enter_tree(ObjectID p_id);
 	void _body_exit_tree(ObjectID p_id);
 
+	void _clear_contacts();
 	void _body_inout(int p_status, const RID &p_body, ObjectID p_instance, int p_body_shape, int p_local_shape);
 
 	static void _body_state_changed_callback(void *p_instance, PhysicsDirectBodyState2D *p_state);
@@ -148,6 +149,9 @@ protected:
 	void _apply_body_mode();
 
 public:
+	Dictionary snapshot_get_state() const;
+	Error snapshot_set_state(const Dictionary &p_state);
+
 	void set_lock_rotation_enabled(bool p_lock_rotation);
 	bool is_lock_rotation_enabled() const;
 

@@ -34,6 +34,8 @@
 #include "godot_constraint_2d.h"
 
 class GodotJoint2D : public GodotConstraint2D {
+	friend class GodotSnapshot2D;
+
 	real_t bias = 0;
 	real_t max_bias = 3.40282e+38;
 	real_t max_force = 3.40282e+38;
@@ -51,6 +53,12 @@ public:
 
 	_FORCE_INLINE_ void set_max_bias(real_t p_bias) { max_bias = p_bias; }
 	_FORCE_INLINE_ real_t get_max_bias() const { return max_bias; }
+
+	// A joint has no shapes: its type stands in for them, below any shape.
+	virtual Vector4i get_key() const override {
+		const int kind = -1 - get_type();
+		return _make_key(get_body_ptr()[0], kind, get_body_count() > 1 ? get_body_ptr()[1] : nullptr, kind);
+	}
 
 	virtual bool setup(real_t p_step) override { return false; }
 	virtual bool pre_solve(real_t p_step) override { return false; }
@@ -73,6 +81,8 @@ public:
 };
 
 class GodotPinJoint2D : public GodotJoint2D {
+	friend class GodotSnapshot2D;
+
 	union {
 		struct {
 			GodotBody2D *A;
@@ -118,6 +128,8 @@ public:
 };
 
 class GodotGrooveJoint2D : public GodotJoint2D {
+	friend class GodotSnapshot2D;
+
 	union {
 		struct {
 			GodotBody2D *A;
@@ -152,6 +164,8 @@ public:
 };
 
 class GodotDampedSpringJoint2D : public GodotJoint2D {
+	friend class GodotSnapshot2D;
+
 	union {
 		struct {
 			GodotBody2D *A;

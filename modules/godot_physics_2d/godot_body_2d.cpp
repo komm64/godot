@@ -654,6 +654,15 @@ void GodotBody2D::integrate_velocities(real_t p_step) {
 	_update_transform_dependent();
 }
 
+void GodotBody2D::add_constraint(GodotConstraint2D *p_constraint, int p_pos) {
+	const Vector4i key = p_constraint->get_key();
+	List<Pair<GodotConstraint2D *, int>>::Element *next = nullptr;
+	for (List<Pair<GodotConstraint2D *, int>>::Element *E = constraint_list.back(); E && key < E->get().first->get_key(); E = E->prev()) {
+		next = E;
+	}
+	constraint_list.insert_before(next, { p_constraint, p_pos });
+}
+
 void GodotBody2D::wakeup_neighbours() {
 	for (const Pair<GodotConstraint2D *, int> &E : constraint_list) {
 		const GodotConstraint2D *c = E.first;
