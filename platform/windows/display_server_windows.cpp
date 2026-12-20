@@ -4445,39 +4445,38 @@ void DisplayServerWindows::process_events() {
 	//   buffered read in process_raw_input().
 	// - WM_MOUSEMOVE and WM_NCMOUSEMOVE are synthesized on demand from the
 	//   hardware input stream, so while the mouse is moving, the queue never
-	//   reads empty and an unbounded pump spins until the mouse stops. They are
-	//   dispatched at most once per frame each. No motion is lost: they carry
-	//   the latest (coalesced) cursor position, and the relative motion derived
-	//   from successive positions preserves the total delta. Captured mouse
-	//   mode gets its sub-frame motion from raw input.
+	//   reads empty and an unbounded pump spins until the mouse stops. Motion
+	//   older than this call is drained; the first one that arrived during it
+	//   is the last to be dispatched until the next frame. A fixed number per
+	//   frame is not enough: Windows only coalesces adjacent motion, so input
+	//   in between (such as the repeats of a held key) leaves several in the
+	//   queue, and every PeekMessage() that has to skip them sends a
+	//   WM_NCHITTEST for each. If they arrive faster than they are taken, the
+	//   pump gets slower every frame until the window freezes.
 	// - Everything else (keys, characters, mouse buttons, wheel, system
 	//   messages) is discrete and low-rate, and is drained fully. Capping these
 	//   would split the WM_CHAR posted by TranslateMessage() from its
 	//   WM_KEYDOWN across frames, which breaks the pairing logic in
 	//   _process_key_events() and makes keys fire twice.
 	MSG msg = {};
-	auto peek_discrete = [&] {
-		BOOL ret = PeekMessageW(&msg, nullptr, 0, WM_NCMOUSEMOVE - 1, PM_REMOVE);
-		if (!ret) {
-			ret = PeekMessageW(&msg, nullptr, WM_NCMOUSEMOVE + 1, WM_INPUT - 1, PM_REMOVE);
-		}
-		if (!ret) {
-			ret = PeekMessageW(&msg, nullptr, WM_INPUT + 1, WM_MOUSEMOVE - 1, PM_REMOVE);
-		}
-		if (!ret) {
-			ret = PeekMessageW(&msg, nullptr, WM_MOUSEMOVE + 1, std::numeric_limits<UINT>::max(), PM_REMOVE);
-		}
-		return ret;
+	const DWORD pump_start = GetTickCount();
+	bool take_motion = true;
+	auto peek = [&](UINT p_min, UINT p_max) {
+		return PeekMessageW(&msg, nullptr, p_min, p_max, PM_REMOVE);
 	};
-	while (peek_discrete()) {
-		TranslateMessage(&msg);
-		DispatchMessageW(&msg);
-	}
-	if (PeekMessageW(&msg, nullptr, WM_MOUSEMOVE, WM_MOUSEMOVE, PM_REMOVE)) {
-		TranslateMessage(&msg);
-		DispatchMessageW(&msg);
-	}
-	if (PeekMessageW(&msg, nullptr, WM_NCMOUSEMOVE, WM_NCMOUSEMOVE, PM_REMOVE)) {
+	auto peek_next = [&]() -> BOOL {
+		constexpr UINT max = std::numeric_limits<UINT>::max();
+		if (take_motion) {
+			// Client area motion is in the first range, so it is never skipped over.
+			return peek(WM_INPUT + 1, max) || peek(0, WM_INPUT - 1);
+		}
+		return peek(0, WM_NCMOUSEMOVE - 1) || peek(WM_NCMOUSEMOVE + 1, WM_INPUT - 1) ||
+				peek(WM_INPUT + 1, WM_MOUSEMOVE - 1) || peek(WM_MOUSEMOVE + 1, max);
+	};
+	while (peek_next()) {
+		if ((msg.message == WM_MOUSEMOVE || msg.message == WM_NCMOUSEMOVE) && (LONG)(msg.time - pump_start) >= 0) {
+			take_motion = false;
+		}
 		TranslateMessage(&msg);
 		DispatchMessageW(&msg);
 	}
