@@ -34,6 +34,8 @@
 
 class CollisionObject2D;
 
+class SnapshotFields;
+
 class RayCast2D : public Node2D {
 	GDCLASS(RayCast2D, Node2D);
 
@@ -104,6 +106,11 @@ public:
 
 	Dictionary snapshot_get_state() const; // komm64
 	Error snapshot_set_state(const Dictionary &p_state);
+
+private:
+	void _snapshot_fields(SnapshotFields &p_f); // komm64
+
+public:
 
 	RayCast2D();
 };

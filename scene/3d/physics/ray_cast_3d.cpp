@@ -32,6 +32,7 @@
 
 #include "core/config/engine.h"
 #include "core/object/class_db.h"
+#include "core/object/snapshot_fields.h"
 #include "scene/3d/physics/collision_object_3d.h"
 #include "scene/main/scene_tree.h"
 #include "scene/resources/mesh.h"
@@ -328,48 +329,26 @@ bool RayCast3D::is_hit_back_faces_enabled() const {
 
 // komm64: what the last cast found (read by is_colliding() and the like until
 // the next) and the RIDs it leaves out (its parent body's, add_exception()'s).
+void RayCast3D::_snapshot_fields(SnapshotFields &p_f) {
+	p_f.field("collided", collided);
+	p_f.object("against", against);
+	p_f.field("against_rid", against_rid);
+	p_f.field("against_shape", against_shape);
+	p_f.field("collision_point", collision_point);
+	p_f.field("collision_normal", collision_normal);
+	p_f.field("collision_face_index", collision_face_index, -1);
+	p_f.rids("exclude", exclude);
+}
+
 Dictionary RayCast3D::snapshot_get_state() const {
-	Dictionary state;
-	state["collided"] = collided;
-	state["against"] = against.is_valid() ? Variant(ObjectDB::get_instance(against)) : Variant();
-	state["against_rid"] = against_rid;
-	state["against_shape"] = against_shape;
-	state["collision_point"] = collision_point;
-	state["collision_normal"] = collision_normal;
-	state["collision_face_index"] = collision_face_index;
-	Array excluded;
-	for (const RID &rid : exclude) {
-		excluded.push_back(rid);
-	}
-	state["exclude"] = excluded;
-	Dictionary out = Node3D::snapshot_get_state();
-	out["ray_cast_3d"] = state;
-	return out;
+	Dictionary state = Node3D::snapshot_get_state();
+	state["ray_cast_3d"] = SnapshotFields::save(this, &RayCast3D::_snapshot_fields);
+	return state;
 }
 
 Error RayCast3D::snapshot_set_state(const Dictionary &p_state) {
 	Node3D::snapshot_set_state(p_state);
-	const Dictionary state = p_state.get("ray_cast_3d", Dictionary());
-	if (state.is_empty()) {
-		return OK;
-	}
-	collided = state.get("collided", false);
-	const Object *object = state.get("against", Variant());
-	against = object ? object->get_instance_id() : ObjectID();
-	against_rid = state.get("against_rid", RID());
-	against_shape = state.get("against_shape", 0);
-	collision_point = state.get("collision_point", Vector3());
-	collision_normal = state.get("collision_normal", Vector3());
-	collision_face_index = state.get("collision_face_index", -1);
-	if (state.has("exclude")) {
-		exclude.clear();
-		const Array excluded = state["exclude"];
-		for (const Variant &rid : excluded) {
-			if (rid.get_type() == Variant::RID && RID(rid).is_valid()) {
-				exclude.insert(rid);
-			}
-		}
-	}
+	SnapshotFields::load(this, &RayCast3D::_snapshot_fields, p_state, "ray_cast_3d");
 	return OK;
 }
 

@@ -32,6 +32,7 @@
 
 #include "core/config/engine.h"
 #include "core/object/class_db.h"
+#include "core/object/snapshot_fields.h"
 #include "scene/2d/physics/collision_object_2d.h"
 #include "scene/main/scene_tree.h"
 #include "scene/resources/world_2d.h"
@@ -321,45 +322,24 @@ bool RayCast2D::is_hit_from_inside_enabled() const {
 
 // komm64: what the last cast found (read by is_colliding() and the like until
 // the next) and the RIDs it leaves out (its parent body's, add_exception()'s).
+void RayCast2D::_snapshot_fields(SnapshotFields &p_f) {
+	p_f.field("collided", collided);
+	p_f.object("against", against);
+	p_f.field("against_rid", against_rid);
+	p_f.field("against_shape", against_shape);
+	p_f.field("collision_point", collision_point);
+	p_f.field("collision_normal", collision_normal);
+	p_f.rids("exclude", exclude);
+}
+
 Dictionary RayCast2D::snapshot_get_state() const {
 	Dictionary state;
-	state["collided"] = collided;
-	state["against"] = against.is_valid() ? Variant(ObjectDB::get_instance(against)) : Variant();
-	state["against_rid"] = against_rid;
-	state["against_shape"] = against_shape;
-	state["collision_point"] = collision_point;
-	state["collision_normal"] = collision_normal;
-	Array excluded;
-	for (const RID &rid : exclude) {
-		excluded.push_back(rid);
-	}
-	state["exclude"] = excluded;
-	Dictionary out;
-	out["ray_cast_2d"] = state;
-	return out;
+	state["ray_cast_2d"] = SnapshotFields::save(this, &RayCast2D::_snapshot_fields);
+	return state;
 }
 
 Error RayCast2D::snapshot_set_state(const Dictionary &p_state) {
-	const Dictionary state = p_state.get("ray_cast_2d", Dictionary());
-	if (state.is_empty()) {
-		return OK;
-	}
-	collided = state.get("collided", false);
-	const Object *object = state.get("against", Variant());
-	against = object ? object->get_instance_id() : ObjectID();
-	against_rid = state.get("against_rid", RID());
-	against_shape = state.get("against_shape", 0);
-	collision_point = state.get("collision_point", Vector2());
-	collision_normal = state.get("collision_normal", Vector2());
-	if (state.has("exclude")) {
-		exclude.clear();
-		const Array excluded = state["exclude"];
-		for (const Variant &rid : excluded) {
-			if (rid.get_type() == Variant::RID && RID(rid).is_valid()) {
-				exclude.insert(rid);
-			}
-		}
-	}
+	SnapshotFields::load(this, &RayCast2D::_snapshot_fields, p_state, "ray_cast_2d");
 	return OK;
 }
 

@@ -33,6 +33,7 @@
 #include "core/config/engine.h"
 #include "core/object/callable_mp.h"
 #include "core/object/class_db.h"
+#include "core/object/snapshot_fields.h"
 #include "scene/2d/physics/collision_object_2d.h"
 #include "scene/main/scene_tree.h"
 #include "scene/resources/world_2d.h"
@@ -415,64 +416,29 @@ PackedStringArray ShapeCast2D::get_configuration_warnings() const {
 
 // komm64: what the last cast found (read by is_colliding() and the like until
 // the next) and the RIDs it leaves out (its parent body's, add_exception()'s).
+void ShapeCast2D::_snapshot_fields(SnapshotFields &p_f) {
+	p_f.field("collided", collided);
+	p_f.field("collision_safe_fraction", collision_safe_fraction, 1.0);
+	p_f.field("collision_unsafe_fraction", collision_unsafe_fraction, 1.0);
+	p_f.list("result", result, [](SnapshotFields &f, PhysicsDirectSpaceState2D::ShapeRestInfo &r) {
+		f.field("point", r.point);
+		f.field("normal", r.normal);
+		f.field("rid", r.rid);
+		f.object("collider", r.collider_id);
+		f.field("shape", r.shape);
+		f.field("linear_velocity", r.linear_velocity);
+	});
+	p_f.rids("exclude", exclude);
+}
+
 Dictionary ShapeCast2D::snapshot_get_state() const {
 	Dictionary state;
-	state["collided"] = collided;
-	state["collision_safe_fraction"] = collision_safe_fraction;
-	state["collision_unsafe_fraction"] = collision_unsafe_fraction;
-	Array results;
-	for (const PhysicsDirectSpaceState2D::ShapeRestInfo &r : result) {
-		Dictionary rd;
-		rd["point"] = r.point;
-		rd["normal"] = r.normal;
-		rd["rid"] = r.rid;
-		rd["collider"] = r.collider_id.is_valid() ? Variant(ObjectDB::get_instance(r.collider_id)) : Variant();
-		rd["shape"] = r.shape;
-		rd["linear_velocity"] = r.linear_velocity;
-		results.push_back(rd);
-	}
-	state["result"] = results;
-	Array excluded;
-	for (const RID &rid : exclude) {
-		excluded.push_back(rid);
-	}
-	state["exclude"] = excluded;
-	Dictionary out;
-	out["shape_cast_2d"] = state;
-	return out;
+	state["shape_cast_2d"] = SnapshotFields::save(this, &ShapeCast2D::_snapshot_fields);
+	return state;
 }
 
 Error ShapeCast2D::snapshot_set_state(const Dictionary &p_state) {
-	const Dictionary state = p_state.get("shape_cast_2d", Dictionary());
-	if (state.is_empty()) {
-		return OK;
-	}
-	collided = state.get("collided", false);
-	collision_safe_fraction = state.get("collision_safe_fraction", 1.0);
-	collision_unsafe_fraction = state.get("collision_unsafe_fraction", 1.0);
-	result.clear();
-	const Array results = state.get("result", Array());
-	for (const Variant &v : results) {
-		const Dictionary rd = v;
-		PhysicsDirectSpaceState2D::ShapeRestInfo r;
-		r.point = rd.get("point", Vector2());
-		r.normal = rd.get("normal", Vector2());
-		r.rid = rd.get("rid", RID());
-		const Object *object = rd.get("collider", Variant());
-		r.collider_id = object ? object->get_instance_id() : ObjectID();
-		r.shape = rd.get("shape", 0);
-		r.linear_velocity = rd.get("linear_velocity", Vector2());
-		result.push_back(r);
-	}
-	if (state.has("exclude")) {
-		exclude.clear();
-		const Array excluded = state["exclude"];
-		for (const Variant &rid : excluded) {
-			if (rid.get_type() == Variant::RID && RID(rid).is_valid()) {
-				exclude.insert(rid);
-			}
-		}
-	}
+	SnapshotFields::load(this, &ShapeCast2D::_snapshot_fields, p_state, "shape_cast_2d");
 	return OK;
 }
 
