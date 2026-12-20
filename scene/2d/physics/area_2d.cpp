@@ -583,7 +583,76 @@ void Area2D::_validate_property(PropertyInfo &p_property) const {
 	}
 }
 
+// komm64: what is inside, as told by the signals so far. Without it the engine's next report of something leaving
+// would find nothing to leave. The bodies and the areas are kept alike.
+template <typename State>
+static Array _snapshot_get_inside(const HashMap<ObjectID, State> &p_inside) {
+	Array ret;
+	for (const KeyValue<ObjectID, State> &E : p_inside) {
+		PackedInt32Array shapes;
+		for (int i = 0; i < E.value.shapes.size(); i++) {
+			const auto &[other, self] = E.value.shapes[i];
+			shapes.push_back(other);
+			shapes.push_back(self);
+		}
+		ret.push_back(Array{ ObjectDB::get_instance(E.key), E.value.rid, E.value.rc, E.value.in_tree, shapes });
+	}
+	return ret;
+}
+
+template <typename State>
+static void _snapshot_set_inside(HashMap<ObjectID, State> &r_inside, const Array &p_saved, const Callable &p_enter_tree, const Callable &p_exit_tree) {
+	for (const KeyValue<ObjectID, State> &E : r_inside) {
+		if (Node *node = ObjectDB::get_instance<Node>(E.key)) {
+			node->disconnect(SceneStringName(tree_entered), p_enter_tree);
+			node->disconnect(SceneStringName(tree_exiting), p_exit_tree);
+		}
+	}
+	r_inside.clear();
+	for (const Variant &v : p_saved) {
+		const Array saved = v;
+		Object *object = saved[0];
+		if (!object) {
+			continue;
+		}
+		State &state = r_inside[object->get_instance_id()];
+		state.rid = saved[1];
+		state.rc = saved[2];
+		state.in_tree = saved[3];
+		const PackedInt32Array shapes = saved[4];
+		for (int i = 0; i + 1 < shapes.size(); i += 2) {
+			state.shapes.insert({ shapes[i], shapes[i + 1] });
+		}
+		if (Node *node = Object::cast_to<Node>(object)) {
+			node->connect(SceneStringName(tree_entered), p_enter_tree.bind(node->get_instance_id()));
+			node->connect(SceneStringName(tree_exiting), p_exit_tree.bind(node->get_instance_id()));
+		}
+	}
+}
+
+Dictionary Area2D::snapshot_get_state() const {
+	Dictionary state;
+	state["bodies"] = _snapshot_get_inside(body_map);
+	state["areas"] = _snapshot_get_inside(area_map);
+	Dictionary out;
+	out["area_2d"] = state;
+	return out;
+}
+
+Error Area2D::snapshot_set_state(const Dictionary &p_state) {
+	const Dictionary state = p_state.get("area_2d", Dictionary());
+	if (state.is_empty()) {
+		return OK;
+	}
+	ERR_FAIL_COND_V_MSG(locked, ERR_LOCKED, "This function can't be used during the in/out signal.");
+	_snapshot_set_inside(body_map, state["bodies"], callable_mp(this, &Area2D::_body_enter_tree), callable_mp(this, &Area2D::_body_exit_tree));
+	_snapshot_set_inside(area_map, state["areas"], callable_mp(this, &Area2D::_area_enter_tree), callable_mp(this, &Area2D::_area_exit_tree));
+	return OK;
+}
+
 void Area2D::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("snapshot_get_state"), &Area2D::snapshot_get_state);
+	ClassDB::bind_method(D_METHOD("snapshot_set_state", "state"), &Area2D::snapshot_set_state);
 	ClassDB::bind_method(D_METHOD("set_gravity_space_override_mode", "space_override_mode"), &Area2D::set_gravity_space_override_mode);
 	ClassDB::bind_method(D_METHOD("get_gravity_space_override_mode"), &Area2D::get_gravity_space_override_mode);
 

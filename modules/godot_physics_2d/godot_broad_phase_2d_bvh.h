@@ -64,6 +64,10 @@ class GodotBroadPhase2DBVH : public GodotBroadPhase2D {
 		TREE_FLAG_DYNAMIC = 1 << TREE_DYNAMIC,
 	};
 
+	static uint32_t _tree_id(bool p_static) { return p_static ? TREE_STATIC : TREE_DYNAMIC; }
+	static uint32_t _tree_collision_mask(bool p_static) { return p_static ? TREE_FLAG_DYNAMIC : (TREE_FLAG_STATIC | TREE_FLAG_DYNAMIC); }
+	static BVHHandle _handle(ID p_id);
+
 	BVH_Manager<GodotCollisionObject2D, 2, true, 128, UserPairTestFunction<GodotCollisionObject2D>, UserCullTestFunction<GodotCollisionObject2D>, Rect2, Vector2> bvh;
 
 	static void *_pair_callback(void *, uint32_t, GodotCollisionObject2D *, int, uint32_t, GodotCollisionObject2D *, int);
@@ -92,6 +96,11 @@ public:
 	virtual void set_unpair_callback(UnpairCallback p_unpair_callback, void *p_userdata) override;
 
 	virtual void update() override;
+
+	virtual Rect2 get_bounds(ID p_id) override;
+	virtual bool is_changed(ID p_id) const override;
+	virtual ID restore(GodotCollisionObject2D *p_object, int p_subindex, const Rect2 &p_bounds, bool p_static, bool p_changed) override;
+	virtual void restore_pair(ID p_a, ID p_b) override;
 
 	static GodotBroadPhase2D *_create();
 	GodotBroadPhase2DBVH();

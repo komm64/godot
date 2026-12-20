@@ -110,7 +110,19 @@ bool item_move(BVHHandle p_handle, const BOUNDS &p_aabb) {
 	BVHABB_CLASS abb;
 	abb.from(p_aabb);
 
+	BVH_ASSERT(ref.tnode_id != BVHCommon::INVALID);
+	TNode &tnode = _nodes[ref.tnode_id];
+
 #ifdef BVH_EXPAND_LEAF_AABBS
+	// This test should pass in a lot of cases, and by returning false we can avoid
+	// collision pairing checks later, which greatly reduces processing.
+	// It comes before all else, so that whether an item has moved is never up to the shape of the tree.
+	BOUNDS leaf_aabb;
+	_node_get_leaf(tnode).get_aabb(ref.item_id).to(leaf_aabb);
+	if (expanded_aabb_encloses_not_shrink(leaf_aabb, p_aabb)) {
+		return false;
+	}
+
 	if (USE_PAIRS) {
 		// scale the pairing expansion by the number of pairs.
 		abb.expand(_pairs[ref_id].scale_expansion_margin(_pairing_expansion));
@@ -118,9 +130,6 @@ bool item_move(BVHHandle p_handle, const BOUNDS &p_aabb) {
 		abb.expand(_pairing_expansion);
 	}
 #endif
-
-	BVH_ASSERT(ref.tnode_id != BVHCommon::INVALID);
-	TNode &tnode = _nodes[ref.tnode_id];
 
 	// does it fit within the current leaf aabb?
 	if (tnode.aabb.is_other_within(abb)) {
@@ -132,17 +141,8 @@ bool item_move(BVHHandle p_handle, const BOUNDS &p_aabb) {
 
 		BVHABB_CLASS &leaf_abb = leaf.get_aabb(ref.item_id);
 
+#ifndef BVH_EXPAND_LEAF_AABBS
 		// no change?
-#ifdef BVH_EXPAND_LEAF_AABBS
-		BOUNDS leaf_aabb;
-		leaf_abb.to(leaf_aabb);
-
-		// This test should pass in a lot of cases, and by returning false we can avoid
-		// collision pairing checks later, which greatly reduces processing.
-		if (expanded_aabb_encloses_not_shrink(leaf_aabb, p_aabb)) {
-			return false;
-		}
-#else
 		if (leaf_abb == abb) {
 			return false;
 		}

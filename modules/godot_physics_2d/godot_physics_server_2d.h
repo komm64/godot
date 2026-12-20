@@ -287,6 +287,11 @@ public:
 
 	virtual void free_rid(RID p_rid) override;
 
+	virtual Dictionary snapshot_get_object(RID p_rid) override;
+	virtual void snapshot_set_object(RID p_rid, const Dictionary &p_state) override;
+	virtual Dictionary space_snapshot_get_state(RID p_space) override;
+	virtual bool space_snapshot_set_state(RID p_space, const PackedInt64Array &p_owners, const PackedByteArray &p_state) override;
+
 	virtual void set_active(bool p_active) override;
 	virtual void init() override;
 	virtual void step(real_t p_step) override;

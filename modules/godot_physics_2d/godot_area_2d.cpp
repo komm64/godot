@@ -31,6 +31,7 @@
 #include "godot_area_2d.h"
 
 #include "godot_body_2d.h"
+#include "godot_constraint_2d.h"
 #include "godot_space_2d.h"
 
 GodotArea2D::BodyKey::BodyKey(GodotBody2D *p_body, uint32_t p_body_shape, uint32_t p_area_shape) {
@@ -190,6 +191,14 @@ void GodotArea2D::_queue_monitor_update() {
 	if (!monitor_query_list.in_list()) {
 		get_space()->area_add_to_monitor_query_list(&monitor_query_list);
 	}
+}
+
+void GodotArea2D::add_constraint(GodotConstraint2D *p_constraint) {
+	constraints[p_constraint->get_key()] = p_constraint;
+}
+
+void GodotArea2D::remove_constraint(GodotConstraint2D *p_constraint) {
+	constraints.erase(p_constraint->get_key());
 }
 
 void GodotArea2D::set_monitorable(bool p_monitorable) {

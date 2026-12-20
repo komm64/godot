@@ -311,6 +311,17 @@ public:
 	/* MISC */
 
 	FUNC1(free_rid, RID);
+	FUNC1R(Dictionary, snapshot_get_object, RID);
+	FUNC2(snapshot_set_object, RID, const Dictionary &);
+
+	virtual Dictionary space_snapshot_get_state(RID p_space) override {
+		ERR_FAIL_COND_V_MSG(create_thread, Dictionary(), "Physics snapshots need physics/2d/run_on_separate_thread off.");
+		return physics_server_2d->space_snapshot_get_state(p_space);
+	}
+	virtual bool space_snapshot_set_state(RID p_space, const PackedInt64Array &p_owners, const PackedByteArray &p_state) override {
+		ERR_FAIL_COND_V_MSG(create_thread, false, "Physics snapshots need physics/2d/run_on_separate_thread off.");
+		return physics_server_2d->space_snapshot_set_state(p_space, p_owners, p_state);
+	}
 	FUNC1(set_active, bool);
 
 	virtual void init() override;
