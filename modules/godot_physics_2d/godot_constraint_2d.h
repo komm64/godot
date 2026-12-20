@@ -33,6 +33,8 @@
 #include "godot_body_2d.h"
 
 class GodotConstraint2D {
+	friend class GodotSnapshot2D;
+
 	GodotBody2D **_body_ptr;
 	int _body_count;
 	uint64_t island_step = 0;
@@ -44,6 +46,12 @@ protected:
 	GodotConstraint2D(GodotBody2D **p_body_ptr = nullptr, int p_body_count = 0) {
 		_body_ptr = p_body_ptr;
 		_body_count = p_body_count;
+	}
+
+	static Vector4i _make_key(const GodotCollisionObject2D *p_a, int p_shape_a, const GodotCollisionObject2D *p_b, int p_shape_b) {
+		const Vector2i a(p_a->get_order(), p_shape_a);
+		const Vector2i b(p_b ? p_b->get_order() : -1, p_shape_b);
+		return a < b ? Vector4i(a.x, a.y, b.x, b.y) : Vector4i(b.x, b.y, a.x, a.y);
 	}
 
 public:
@@ -58,6 +66,10 @@ public:
 
 	_FORCE_INLINE_ void disable_collisions_between_bodies(const bool p_disabled) { disabled_collisions_between_bodies = p_disabled; }
 	_FORCE_INLINE_ bool is_disabled_collisions_between_bodies() const { return disabled_collisions_between_bodies; }
+
+	// The order and the shape of one end, then of the other. Objects keep their constraints sorted by this, so that
+	// the order they are solved in does not depend on how the broadphase came to find them.
+	virtual Vector4i get_key() const = 0;
 
 	virtual bool setup(real_t p_step) = 0;
 	virtual bool pre_solve(real_t p_step) = 0;
