@@ -24,12 +24,19 @@ func _initialize() -> void:
 
 
 func _run_all() -> void:
-	_test_animation_queue_and_blend()
-	_test_animation_stacked_blends()
-	_test_animation_blend_with_section_and_speed()
-	await _test_audio_polyphony()
-	await _test_audio_polyphony_2d_3d()
-	await _test_audio_voice_lifecycle()
+	# A script error can abort a case before _check() sees it. Require an
+	# explicit completion from each case, independent of assertion failures.
+	for test in [
+		_test_animation_queue_and_blend,
+		_test_animation_stacked_blends,
+		_test_animation_blend_with_section_and_speed,
+		_test_audio_polyphony,
+		_test_audio_polyphony_2d_3d,
+		_test_audio_voice_lifecycle,
+	]:
+		if not await test.call():
+			printerr("FAIL: ", test.get_method(), " did not complete.")
+			_failures += 1
 
 	if _failures > 0:
 		printerr("FAILED: %d check(s) failed." % _failures)
@@ -86,7 +93,7 @@ func _check_anim_match(ref_pair: Dictionary, test_pair: Dictionary, step_label: 
 		"%s: blended target position.x matches (%.6f vs %.6f)" % [step_label, test_target.position.x, ref_target.position.x])
 
 
-func _test_animation_queue_and_blend() -> void:
+func _test_animation_queue_and_blend() -> bool:
 	var ref_pair := _make_anim_pair()
 	var test_pair := _make_anim_pair()
 	var ref_ap: AnimationPlayer = ref_pair["ap"]
@@ -133,9 +140,10 @@ func _test_animation_queue_and_blend() -> void:
 
 	ref_target.queue_free()
 	test_target.queue_free()
+	return true
 
 
-func _test_animation_stacked_blends() -> void:
+func _test_animation_stacked_blends() -> bool:
 	var ref_pair := _make_anim_pair()
 	var test_pair := _make_anim_pair()
 	var ref_ap: AnimationPlayer = ref_pair["ap"]
@@ -165,9 +173,10 @@ func _test_animation_stacked_blends() -> void:
 
 	ref_pair["target"].queue_free()
 	test_target.queue_free()
+	return true
 
 
-func _test_animation_blend_with_section_and_speed() -> void:
+func _test_animation_blend_with_section_and_speed() -> bool:
 	var ref_pair := _make_anim_pair()
 	var test_pair := _make_anim_pair()
 	var ref_ap: AnimationPlayer = ref_pair["ap"]
@@ -196,6 +205,7 @@ func _test_animation_blend_with_section_and_speed() -> void:
 
 	ref_pair["target"].queue_free()
 	test_target.queue_free()
+	return true
 
 
 func _make_wav(duration_sec: float, mix_rate: int = 44100) -> AudioStreamWAV:
@@ -214,7 +224,7 @@ func _make_wav(duration_sec: float, mix_rate: int = 44100) -> AudioStreamWAV:
 	return wav
 
 
-func _test_audio_polyphony() -> void:
+func _test_audio_polyphony() -> bool:
 	var wav := _make_wav(2.0)
 	var asp := AudioStreamPlayer.new()
 	asp.stream = wav
@@ -277,9 +287,10 @@ func _test_audio_polyphony() -> void:
 	asp.stop()
 	asp.queue_free()
 	await process_frame
+	return true
 
 
-func _test_audio_polyphony_2d_3d() -> void:
+func _test_audio_polyphony_2d_3d() -> bool:
 	var wav := _make_wav(2.0)
 
 	var p2d := AudioStreamPlayer2D.new()
@@ -323,9 +334,10 @@ func _test_audio_polyphony_2d_3d() -> void:
 	p2d.queue_free()
 	p3d.queue_free()
 	await process_frame
+	return true
 
 
-func _test_audio_voice_lifecycle() -> void:
+func _test_audio_voice_lifecycle() -> bool:
 	# The mixer runs on wall-clock time (also with the Dummy driver), not per
 	# process frame, so wait on time; each check has >= 0.15 s of margin.
 	var wav := _make_wav(1.0)
@@ -361,6 +373,7 @@ func _test_audio_voice_lifecycle() -> void:
 		"lifecycle at 1.4 s: all voices finished (got %d)" % end_state["playbacks"].size())
 
 	asp.queue_free()
+	return true
 
 
 func _wait_until(t0: int, ms: int) -> void:
