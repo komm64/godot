@@ -583,8 +583,7 @@ void Area2D::_validate_property(PropertyInfo &p_property) const {
 	}
 }
 
-// komm64: what is inside, as told by the signals so far. Without it the engine's next report of something leaving
-// would find nothing to leave. The bodies and the areas are kept alike.
+// Tracks currently overlapping bodies/areas so exit signals fire properly after restore.
 template <typename State>
 static Array _snapshot_get_inside(const HashMap<ObjectID, State> &p_inside) {
 	Array ret;

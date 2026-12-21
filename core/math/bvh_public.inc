@@ -114,9 +114,7 @@ bool item_move(BVHHandle p_handle, const BOUNDS &p_aabb) {
 	TNode &tnode = _nodes[ref.tnode_id];
 
 #ifdef BVH_EXPAND_LEAF_AABBS
-	// This test should pass in a lot of cases, and by returning false we can avoid
-	// collision pairing checks later, which greatly reduces processing.
-	// It comes before all else, so that whether an item has moved is never up to the shape of the tree.
+	// Early-out before expansion to avoid pairing checks and keep movement independent of tree shape.
 	BOUNDS leaf_aabb;
 	_node_get_leaf(tnode).get_aabb(ref.item_id).to(leaf_aabb);
 	if (expanded_aabb_encloses_not_shrink(leaf_aabb, p_aabb)) {

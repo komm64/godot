@@ -63,8 +63,7 @@ Transform3D Joint3D::_made_body_transform(const PhysicsBody3D *p_body) const {
 	return p_body->get_global_transform();
 }
 
-// komm64: where the joint and its bodies were when it was made. Made again
-// after a load, the joint is made as it was then, not where they are now.
+// Saves creation-time transforms so the joint rebuilds with its original anchor frames.
 Dictionary Joint3D::snapshot_get_state() const {
 	Dictionary state = Node3D::snapshot_get_state();
 	if (configured) {

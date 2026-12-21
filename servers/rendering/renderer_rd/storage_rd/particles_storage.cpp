@@ -551,8 +551,6 @@ void ParticlesStorage::particles_restart(RID p_particles) {
 	particles->restart_request = true;
 }
 
-// komm64: the simulation as it stands: the particles, the history trails
-// draw from, and where the emission cycle is. Empty before the first step.
 Dictionary ParticlesStorage::snapshot_get_particles_state(RID p_particles) {
 	Particles *particles = particles_owner.get_or_null(p_particles);
 	ERR_FAIL_NULL_V(particles, Dictionary());
@@ -590,7 +588,6 @@ Dictionary ParticlesStorage::snapshot_get_particles_state(RID p_particles) {
 	state["emitter_velocity"] = particles->emitter_velocity;
 	// Asked to step on the next update (drawn last frame).
 	state["requested"] = particles->dirty;
-	// What the last 2D draw told it to collide with: the next step uses it.
 	if (particles->has_sdf_collision) {
 		Dictionary sdf;
 		sdf["transform"] = particles->sdf_collision_transform;
@@ -600,9 +597,7 @@ Dictionary ParticlesStorage::snapshot_get_particles_state(RID p_particles) {
 	return state;
 }
 
-// komm64: sets back what snapshot_get_particles_state() returned, after the
-// particles' settings. A state that does not fit them (another amount, other
-// trails) is left out: the particles start again.
+// Restores snapshot state after settings; ignores incompatible states (mismatched amount/trails).
 void ParticlesStorage::snapshot_set_particles_state(RID p_particles, const Dictionary &p_state) {
 	Particles *particles = particles_owner.get_or_null(p_particles);
 	ERR_FAIL_NULL(particles);
@@ -652,8 +647,7 @@ void ParticlesStorage::snapshot_set_particles_state(RID p_particles, const Dicti
 	particles->emitter_velocity = p_state.get("emitter_velocity", Vector3());
 	particles->clear = false;
 	particles->restart_request = false;
-	// The SDF is the render target's it is drawn to, which the caller names
-	// ("render_target"): not saved, it is the same viewport's after a load.
+	// Rebind SDF texture from the caller-supplied render_target (not saved in the snapshot).
 	const Dictionary sdf = p_state.get("sdf_collision", Dictionary());
 	const RID render_target = p_state.get("render_target", RID());
 	TextureStorage *texture_storage = TextureStorage::get_singleton();
@@ -663,10 +657,7 @@ void ParticlesStorage::snapshot_set_particles_state(RID p_particles, const Dicti
 	if (p_state.get("requested", false)) {
 		particles_request_process(p_particles);
 	} else {
-		// Not to step on the next update: a request the caller's own setup
-		// made (setting its properties again, drawing the remade node) is not
-		// the saved game's. Ones made until that update are let go of too;
-		// a draw after it (seen on screen) asks for the step after.
+		// Suppress setup-triggered step requests until the next update so only post-restore draws step it.
 		particles->dirty = false;
 		particles->update_list.remove_from_list();
 		if (!particles->snapshot_held) {

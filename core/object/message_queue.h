@@ -75,8 +75,7 @@ private:
 	uint32_t max_pages = 0;
 	uint32_t pages_used = 0;
 	bool flushing = false;
-	// komm64: where a running flush goes on (the next message), so the calls
-	// still to run can be read and replaced from inside one.
+	// Next message cursor during flush(), allowing snapshot read/replace mid-flush.
 	uint32_t flush_page = 0;
 	uint32_t flush_offset = 0;
 

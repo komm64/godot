@@ -1451,8 +1451,7 @@ void CodeEdit::add_auto_brace_completion_pair(const String &p_open_key, const St
 void CodeEdit::set_auto_brace_completion_pairs(const Dictionary &p_auto_brace_completion_pairs) {
 	auto_brace_completion_pairs.clear();
 
-	// add_auto_brace_completion_pair inserts before equally long keys.
-	// Traverse backwards so setting the getter's result preserves their order.
+	// Traverse backwards so equal-length keys keep their order (add_auto_brace_completion_pair inserts before them).
 	const Array keys = p_auto_brace_completion_pairs.keys();
 	for (int i = keys.size() - 1; i >= 0; i--) {
 		const Variant &key = keys[i];

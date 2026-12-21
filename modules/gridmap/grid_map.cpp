@@ -1343,9 +1343,7 @@ float GridMap::get_cell_scale() const {
 	return cell_scale;
 }
 
-// komm64: the physics bodies the map made (one per octant), in the order of
-// their octants' coordinates: the same cells give the same list. An octant
-// left with no cells is not in it: the next update takes it away.
+// Octant static bodies sorted by coordinate; skips empty octants pending removal.
 TypedArray<RID> GridMap::snapshot_get_bodies() const {
 	LocalVector<uint64_t> keys;
 	for (const KeyValue<OctantKey, Octant *> &E : octant_map) {

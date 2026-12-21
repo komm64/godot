@@ -288,18 +288,11 @@ static double fixed_tick_rate = 0.0;
 static uint64_t fixed_tick_origin = 0;
 static uint64_t fixed_ticks_run = 0;
 static MovieWriter *movie_writer = nullptr;
-// komm64: with --fixed-fps and --audio-driver Dummy (outside Movie Maker), the
-// dummy driver runs without its real-time thread and Main mixes one frame of
-// audio per process frame, so playback positions and `finished` signals follow
-// frames like the virtual clock. Frames hidden by a frozen script clock mix
-// nothing. What to mix is computed from the process frame count scripts see
-// (which a StateShot load sets back), not from a count of our own: the samples
-// mixed so far, and so where AudioServer's mix blocks start, are the same
-// after a load into another process as in the process that saved.
+// With --fixed-fps and Dummy audio, Main mixes one frame of audio per process frame
+// (skipped while frozen) from the script process frame count, so playback and mix-block
+// alignment match across snapshot loads.
 static bool frame_audio = false;
-// komm64: whether this iteration's process step ran with the script clock
-// running. Movie Maker writes only those frames (picture and audio), so a
-// recorded boot replay has one frame per frame the game ran.
+// False when the script clock was frozen this iteration; Movie Maker skips those frames.
 static bool frame_ran = true;
 static LocalVector<int32_t> frame_audio_buffer;
 
@@ -2151,8 +2144,7 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 	}
 #endif // defined(DEBUG_ENABLED) || defined (TOOLS_ENABLED)
 
-	// Publish the virtual clock before any project scripts run. A field initializer,
-	// autoload or _ready() can read ticks before the first Main::iteration().
+	// Publish the virtual clock before project scripts (autoloads, _ready) can read ticks.
 	Engine::get_singleton()->snapshot_virtual_clock_fps = MAX(fixed_fps, 0);
 
 	OS::get_singleton()->_in_editor = editor;
@@ -2886,11 +2878,9 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 		// Always use dummy driver for audio driver (which is last), also in no threaded mode.
 		audio_driver_idx = AudioDriverManager::get_driver_count() - 1;
 		AudioDriverDummy::get_dummy_singleton()->set_use_threads(false);
-		// komm64: mix per frame as without Movie Maker, and record that mix,
-		// so a recorded run hears exactly what an unrecorded one does.
+		// Mix per frame and record that mix so Movie Maker matches unrecorded runs.
 		frame_audio = true;
 	} else if (fixed_fps > 0 && audio_driver_idx == AudioDriverManager::get_driver_count() - 1) {
-		// komm64: --fixed-fps with the Dummy driver mixes audio per frame.
 		AudioDriverDummy::get_dummy_singleton()->set_use_threads(false);
 		frame_audio = true;
 	}
@@ -4980,7 +4970,6 @@ static uint64_t physics_process_max = 0;
 static uint64_t process_max = 0;
 static uint64_t navigation_process_max = 0;
 
-// Fixed tick: tick k is due at fixed_tick_origin + k / fixed_tick_rate seconds.
 static uint64_t _fixed_tick_time(uint64_t p_tick) {
 	return fixed_tick_origin + uint64_t(double(p_tick) * 1000000.0 / fixed_tick_rate);
 }
@@ -4995,8 +4984,7 @@ static void _fixed_tick_wait_until(uint64_t p_usec) {
 	}
 }
 
-// Number of ticks to run this iteration. Waits for the next one if none is due.
-// Ticks more than a quarter second behind are dropped, not caught up.
+// Returns due tick count (waiting if none); drops catch-up beyond 0.25s.
 static int _fixed_tick_steps(uint64_t p_now, bool p_drop_pending) {
 	if (fixed_ticks_run == 0) {
 		fixed_tick_origin = p_now;
@@ -5029,8 +5017,7 @@ bool Main::iteration() {
 	Engine::get_singleton()->_frame_ticks = ticks;
 	main_timer_sync.set_cpu_ticks_usec(ticks);
 	main_timer_sync.set_fixed_fps(fixed_fps);
-	// komm64: without a fixed tick, a dropped stall counts as one more frame
-	// of the last frame's length.
+	// Without fixed tick, clamp a dropped stall to one frame of the previous step.
 	if (fixed_tick_rate <= 0.0 && Engine::get_singleton()->_drop_pending_ticks) {
 		main_timer_sync.drop_elapsed(uint64_t(Engine::get_singleton()->_process_step * 1000000.0));
 		Engine::get_singleton()->_drop_pending_ticks = false;
@@ -5088,7 +5075,6 @@ bool Main::iteration() {
 #endif // XR_DISABLED
 
 	uint64_t process_begin = 0;
-	// drop_pending_ticks() during a tick also ends this iteration's remaining ticks.
 	for (int tick_step = 0; tick_step < tick_steps && !exit; ++tick_step) {
 		if (tick_step > 0 && Engine::get_singleton()->_drop_pending_ticks) {
 			break;
@@ -5282,9 +5268,7 @@ bool Main::iteration() {
 
 	iterating--;
 
-	// komm64: frames whose process step ran frozen (k64_io holding the game
-	// between inputs) are not written, picture or audio: their number depends
-	// on the wall clock, not on the game.
+	// Skip frozen frames in Movie Maker so recording depends on game frames, not wall clock.
 	if (movie_writer && frame_ran) {
 		GodotProfileZoneGrouped(_profile_zone, "movie_writer->add_frame");
 		movie_writer->add_frame(frame_audio ? frame_audio_buffer.ptr() : nullptr);
@@ -5419,9 +5403,7 @@ void Main::cleanup(bool p_force) {
 	//clear global shader variables before scene and other graphics stuff are deinitialized.
 	rendering_server->global_shader_parameters_clear();
 
-	// komm64: a bus effect can be an extension's class (an AudioEffect from a
-	// GDExtension); the buses let go of them before the extensions go, not in
-	// AudioServer::finish() after.
+	// Release bus effects before GDExtensions unload (AudioServer::finish() runs after).
 	if (audio_server) {
 		audio_server->release_bus_effects();
 	}

@@ -320,8 +320,6 @@ bool RayCast2D::is_hit_from_inside_enabled() const {
 	return hit_from_inside;
 }
 
-// komm64: what the last cast found (read by is_colliding() and the like until
-// the next) and the RIDs it leaves out (its parent body's, add_exception()'s).
 void RayCast2D::_snapshot_fields(SnapshotFields &p_f) {
 	p_f.field("collided", collided);
 	p_f.object("against", against);

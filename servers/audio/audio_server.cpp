@@ -1295,10 +1295,7 @@ void AudioServer::start_playback_stream(Ref<AudioStreamPlayback> p_playback, con
 	playback_list.insert(playback_node);
 }
 
-// komm64: lets go now of the playbacks that were stopped (their players
-// freed or stopped) and wait for the mixer to fade them out and drop them.
-// Their objects die now, not a mix or two later: a savestate load replacing
-// the game cuts their tails off, and the ids they held are free again.
+// Immediately drops stopped/fading playbacks so a savestate load cuts their tails and frees their IDs.
 void AudioServer::snapshot_drop_ended_playbacks() {
 	lock();
 	for (AudioStreamPlaybackListNode *playback : playback_list) {
@@ -1431,8 +1428,7 @@ void AudioServer::set_playback_pitch_scale(Ref<AudioStreamPlayback> p_playback, 
 	playback_node->pitch_scale.set(p_pitch_scale);
 }
 
-// A user pause fades over one mix. A snapshot of an already paused stream
-// has spent that mix, so do not request another one when restoring it.
+// User pause fades over one mix; an already-paused snapshot should not trigger another fade.
 bool AudioServer::snapshot_is_pause_pending(Ref<AudioStreamPlayback> p_playback) {
 	AudioStreamPlaybackListNode *node = _find_playback_list_node(p_playback);
 	return node && node->state.load() == AudioStreamPlaybackListNode::FADE_OUT_TO_PAUSE;

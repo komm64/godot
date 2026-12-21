@@ -5695,10 +5695,7 @@ bool SubViewport::is_size_2d_override_stretch_enabled() const {
 	return size_2d_override_stretch;
 }
 
-// komm64: what the rendering server has left of a one-time update or clear.
-// An UPDATE_ONCE viewport that has drawn and a CLEAR_MODE_ONCE one that has
-// cleared still report ONCE; made again with those properties, the next frame
-// would draw or clear again.
+// Captures live RS update/clear modes so already-consumed ONCE modes do not re-trigger on restore.
 Dictionary SubViewport::snapshot_get_state() const {
 	Dictionary state;
 	state["update_mode"] = int(RS::get_singleton()->viewport_get_update_mode(get_viewport_rid()));

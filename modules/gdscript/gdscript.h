@@ -266,8 +266,6 @@ public:
 	static Variant snapshot_make_await_token();
 	static void snapshot_cancel_static_awaits(const PackedStringArray &p_keep);
 
-	// komm64: while suspended, no script outside `snapshot_allowed_dir` runs:
-	// see snapshot_set_suspended().
 	static bool snapshot_suspended;
 	static String snapshot_allowed_dir;
 	static void snapshot_set_suspended(bool p_suspended, const String &p_allowed_dir);

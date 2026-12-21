@@ -39,8 +39,7 @@
 
 #include "core/templates/local_vector.h"
 
-// What the engine holds between two steps, as bytes. Reading and writing are the same walk over the same members:
-// each value is written to the bytes, or taken from them, so every member is named once.
+// Symmetric reader/writer for physics space state so each member is listed once.
 class GodotSnapshot2D {
 	static constexpr int FORMAT = 1;
 
@@ -72,8 +71,6 @@ class GodotSnapshot2D {
 	HashMap<int, GodotCollisionObject2D *> objects; // By their order, which is what the bytes tell them by.
 	HashMap<RID, int> orders;
 
-	/* VALUES */
-
 	void _raw(void *p_data, int p_size);
 
 	template <typename T>
@@ -98,8 +95,6 @@ class GodotSnapshot2D {
 	template <typename C>
 	void _items(C &r_items);
 
-	/* MEMBERS */
-
 	void _fields(GodotCollisionObject2D &r_object);
 	void _fields(GodotBody2D &r_body);
 	void _fields(GodotArea2D &r_area);
@@ -108,8 +103,6 @@ class GodotSnapshot2D {
 	void _fields(GodotBodyPair2D &r_pair);
 	void _fields(GodotAreaPair2D &r_pair);
 	void _fields(GodotArea2Pair2D &r_pair);
-
-	/* SPACE */
 
 	HashSet<GodotConstraint2D *> _found_constraints() const;
 	GodotBroadPhase2D::ID _broadphase_id(int p_order, int p_shape) const;
@@ -134,13 +127,10 @@ class GodotSnapshot2D {
 
 public:
 	static Dictionary get_space(GodotSpace2D *p_space);
-	// False if the space does not hold what the saved one held.
 	static bool set_space(GodotSpace2D *p_space, const PackedInt64Array &p_owners, const PackedByteArray &p_state);
 
-	// An object by itself, for one a script made: instances and RIDs are given as such, and what its space holds
-	// about it is left out.
+	// Standalone object snapshot (excludes space-owned state); caller restores shapes and space.
 	static Dictionary get_object(GodotCollisionObject2D *p_object);
-	// The shapes and the space are the caller's to set.
 	static void set_object(GodotCollisionObject2D *p_object, const Dictionary &p_state);
 	static Dictionary get_joint(GodotJoint2D *p_joint);
 	static void set_joint(GodotJoint2D *p_joint, const Dictionary &p_state);

@@ -945,9 +945,7 @@ void PhysicalBone3D::_fix_joint_offset() {
 	}
 }
 
-// komm64: whether the bone is simulated (physical_bones_start_simulation()),
-// and the joint's frame on the parent bone, from where the two were when it
-// was made. Made again after a load, the joint is made as it was then.
+// Saves simulation flag and creation-time parent joint frame so restore rebuilds the same joint.
 Dictionary PhysicalBone3D::snapshot_get_state() const {
 	Dictionary state = PhysicsBody3D::snapshot_get_state();
 	Dictionary bone;

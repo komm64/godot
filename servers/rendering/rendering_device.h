@@ -546,8 +546,7 @@ public:
 	typedef int64_t FramebufferFormatID;
 
 private:
-	// Everything scripts created on this device, so a snapshot can create it
-	// again. Creation order is dependency order.
+	// Script-created resources in creation (dependency) order for snapshot recreation.
 	struct SnapshotRecord {
 		uint64_t seq = 0;
 		String method;

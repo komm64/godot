@@ -1153,9 +1153,7 @@ void RendererSceneCull::instance_set_extra_visibility_margin(RID p_instance, rea
 	_instance_queue_update(instance, true, false);
 }
 
-// komm64: a visibility notifier made again by a savestate load that was on
-// screen at the save counts as seen already: no enter is sent for it, and an
-// exit is if it is not drawn in the next frame.
+// Marks a restored on-screen notifier as already visible so it does not re-emit enter (and emits exit if off-screen).
 void RendererSceneCull::instance_snapshot_set_notifier_visible(RID p_instance) {
 	Instance *instance = instance_owner.get_or_null(p_instance);
 	ERR_FAIL_NULL(instance);

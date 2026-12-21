@@ -414,8 +414,6 @@ PackedStringArray ShapeCast2D::get_configuration_warnings() const {
 	return warnings;
 }
 
-// komm64: what the last cast found (read by is_colliding() and the like until
-// the next) and the RIDs it leaves out (its parent body's, add_exception()'s).
 void ShapeCast2D::_snapshot_fields(SnapshotFields &p_f) {
 	p_f.field("collided", collided);
 	p_f.field("collision_safe_fraction", collision_safe_fraction, 1.0);

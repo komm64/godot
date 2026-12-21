@@ -316,8 +316,6 @@ PackedStringArray CPUParticles2D::get_configuration_warnings() const {
 	return warnings;
 }
 
-// komm64: the simulation as it stands: each particle, where the emission
-// cycle is, and what the next step starts from.
 Dictionary CPUParticles2D::snapshot_get_state() const {
 	PackedByteArray bytes;
 	bytes.resize(particles.size() * sizeof(Particle));
@@ -338,8 +336,7 @@ Dictionary CPUParticles2D::snapshot_get_state() const {
 	return state;
 }
 
-// komm64: sets them back after the stored properties, without restarting. A
-// state of another amount is left out: the particles start again.
+// Restores simulation state without restarting; ignores snapshots with a mismatched particle count.
 Error CPUParticles2D::snapshot_set_state(const Dictionary &p_state) {
 	const PackedByteArray bytes = p_state.get("particles", PackedByteArray());
 	if (bytes.size() != particles.size() * int(sizeof(Particle))) {

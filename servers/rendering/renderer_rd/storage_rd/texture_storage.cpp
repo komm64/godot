@@ -4378,9 +4378,7 @@ void TextureStorage::_update_render_target(RenderTarget *rt) {
 		}
 	}
 
-	// Freshly allocated GPU memory is undefined (it may hold stale data or NaN).
-	// Start from transparent black, as the GLES3 backend does, so anything that
-	// samples this target before its first draw reads deterministic zeros.
+	// Clear newly allocated GPU memory to transparent black (matching GLES3) so unsampled reads are deterministic.
 	Vector<Color> clear_colors;
 	clear_colors.push_back(Color(0, 0, 0, 0));
 	RD::get_singleton()->draw_list_begin(rt->get_framebuffer(), RD::DRAW_CLEAR_COLOR_0, clear_colors);
@@ -4829,8 +4827,7 @@ Error TextureStorage::render_target_write_image(RID p_render_target, const Ref<I
 			return err;
 		}
 	}
-	// rt->image_format drops alpha for opaque targets, but rt->color always
-	// has four channels (see render_target_get_color_format).
+	// rt->color always has 4 channels even for opaque targets (see render_target_get_color_format).
 	const Image::Format upload_format = rt->use_hdr ? Image::FORMAT_RGBAH : Image::FORMAT_RGBA8;
 	if (image->get_format() != upload_format) {
 		if (image == p_image) {

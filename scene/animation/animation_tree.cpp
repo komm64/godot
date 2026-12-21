@@ -1179,9 +1179,7 @@ Error AnimationTree::snapshot_set_state(const Dictionary &p_state) {
 	return OK;
 }
 
-// komm64: the objects the tree makes for itself and hands out (each state
-// machine's playback), by parameter. snapshot_set_state() keeps them, so what
-// holds one can be saved as the tree's parameter, not as a copy.
+// Returns tree-owned playback objects by parameter so snapshots reference them in place.
 Dictionary AnimationTree::snapshot_get_own_objects() const {
 	if (properties_dirty) {
 		_update_properties();

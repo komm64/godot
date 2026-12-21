@@ -731,10 +731,7 @@ bool SceneTree::process(double p_time) {
 
 	flush_transform_notifications(); // Additional transforms after timers update.
 
-	// komm64: the frame's game code has run; what is called here sees the
-	// world as the next frame starts from it, without what was queued for
-	// deletion (by the frame, or by the calls before). Calls made from these
-	// run too.
+	// Run frame-end snapshot hooks after game code and pending deletions (including nested hooks).
 	while (!snapshot_frame_end_calls.is_empty()) {
 		_flush_delete_queue();
 		LocalVector<Callable> calls(snapshot_frame_end_calls);
@@ -742,7 +739,6 @@ bool SceneTree::process(double p_time) {
 		for (const Callable &c : calls) {
 			c.call();
 		}
-		// What they moved is where it is before the frame is drawn.
 		flush_transform_notifications();
 	}
 
@@ -1643,9 +1639,7 @@ void SceneTree::_flush_delete_queue() {
 
 	while (delete_queue.size()) {
 		Object *obj = ObjectDB::get_instance(delete_queue.front()->get());
-		// komm64: only the object queued. One freed before the queue ran may
-		// have left its id to a new object (a snapshot load keeps the saved
-		// objects' ids), which is not queued.
+		// Guard against ID reuse after snapshot restore: only delete if still queued.
 		if (obj && obj->is_queued_for_deletion()) {
 			memdelete(obj);
 		}
@@ -1795,10 +1789,6 @@ RequiredResult<SceneTreeTimer> SceneTree::create_timer(double p_delay_sec, bool 
 	return stt;
 }
 
-// komm64: the running timers in processing order, with what create_timer()
-// was given for each.
-// komm64: calls `p_callable` at the end of this frame's process step, after
-// timers and Tweens, before nodes queued for deletion are freed.
 void SceneTree::snapshot_call_at_frame_end(const Callable &p_callable) {
 	snapshot_frame_end_calls.push_back(p_callable);
 }
@@ -1817,15 +1807,12 @@ TypedArray<Dictionary> SceneTree::snapshot_get_timers() const {
 	return out;
 }
 
-// Stops a timer without firing it.
 void SceneTree::snapshot_remove_timer(const Ref<SceneTreeTimer> &p_timer) {
 	_THREAD_SAFE_METHOD_
 	timers.erase(p_timer);
 }
 
-// komm64: stops a Tween and lets go of it now, with what its tweeners hold
-// (the objects of their callbacks), instead of on the next process step as
-// kill() does.
+// Immediately kills, clears, and removes a Tween instead of waiting for the next process step.
 void SceneTree::snapshot_remove_tween(const Ref<Tween> &p_tween) {
 	ERR_FAIL_COND(p_tween.is_null());
 	_THREAD_SAFE_METHOD_
@@ -1973,8 +1960,6 @@ void SceneTree::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("snapshot_get_timers"), &SceneTree::snapshot_get_timers);
 	ClassDB::bind_method(D_METHOD("snapshot_call_at_frame_end", "callable"), &SceneTree::snapshot_call_at_frame_end);
 	ClassDB::bind_method(D_METHOD("snapshot_remove_timer", "timer"), &SceneTree::snapshot_remove_timer);
-	// komm64: a savestate load sends the transform notifications its own
-	// changes queued before it sets the saved state back.
 	ClassDB::bind_method(D_METHOD("snapshot_flush_transform_notifications"), &SceneTree::flush_transform_notifications);
 	ClassDB::bind_method(D_METHOD("snapshot_remove_tween", "tween"), &SceneTree::snapshot_remove_tween);
 	ClassDB::bind_method(D_METHOD("create_tween"), &SceneTree::create_tween);

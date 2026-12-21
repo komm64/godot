@@ -402,7 +402,7 @@ Ref<Resource> Resource::_duplicate(const DuplicateParams &p_params) const {
 	if (p_params.local_scene) {
 		r->local_scene = p_params.local_scene;
 	}
-	// A file's copy remembers the file; a copy of a copy, the same file.
+	// Preserve the source file path across chained duplicates.
 	r->snapshot_origin = is_built_in() ? snapshot_origin : get_path();
 	r->snapshot_origin_method = is_built_in() ? snapshot_origin_method : StringName();
 
@@ -522,7 +522,7 @@ void Resource::configure_for_local_scene(Node *p_for_scene, DuplicateRemapCacheT
 }
 
 void Resource::snapshot_set_read_from(const String &p_path, const StringName &p_method) {
-	// Only a file of the game itself: one elsewhere can change or go away.
+	// Only track res:// files; external files may change or disappear.
 	const String path = p_path.is_empty() ? String() : ProjectSettings::get_singleton()->localize_path(p_path);
 	if (path.begins_with("res://")) {
 		snapshot_origin = path;

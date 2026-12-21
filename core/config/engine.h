@@ -89,9 +89,7 @@ private:
 	bool _drop_pending_ticks = false;
 
 public:
-	// komm64: where the main loop's timer is between physics ticks (its
-	// accumulated time and the step counts it evens the ticks out with), for
-	// snapshot_get_clock(); Main sets the hooks.
+	// Main loop physics timer phase for snapshot_get_clock(); hooks set by Main.
 	struct SnapshotTimer {
 		static const int CONTROL_STEPS = 12;
 		double time_accum = 0;
@@ -102,14 +100,9 @@ public:
 	void (*snapshot_get_timer)(SnapshotTimer &r_timer) = nullptr;
 	void (*snapshot_set_timer)(const SnapshotTimer &p_timer) = nullptr;
 
-	// komm64: frames run while the script clock is frozen (k64_io holds the
-	// game paused between inputs) are hidden from scripts: their frame counts
-	// (process, physics, drawn)
-	// and, under --fixed-fps, their ticks (a virtual clock of the frames they
-	// see / fps) do not move. Main counts the frames and sets the fps.
-	// get_script_*_frames() are monotonic and never offset: a load moves the
-	// clocks scripts read only through the snapshot offsets (core_bind's
-	// Engine and Time::snapshot_set_script_ticks_usec()).
+	// Frames run while the script clock is frozen are hidden from script counters
+	// and the --fixed-fps virtual clock. get_script_*_frames() stay monotonic;
+	// snapshot loads shift script clocks only via offsets in core_bind and Time.
 	bool snapshot_clock_frozen = false;
 	uint64_t snapshot_frozen_process_frames = 0;
 	uint64_t snapshot_frozen_physics_frames = 0;

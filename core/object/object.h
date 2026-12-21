@@ -700,11 +700,8 @@ public:
 	Variant property_get_revert(const StringName &p_name) const;
 
 	bool has_method(const StringName &p_method) const;
-	// komm64: the script's functions suspended in an await, for snapshots.
 	Array snapshot_get_pending_awaits() const;
 	void snapshot_cancel_pending_awaits();
-	// komm64: the properties whose usage has a bit of p_usage and none of
-	// p_exclude_usage, as {name: value} in property list order, for snapshots.
 	Dictionary snapshot_get_properties(BitField<PropertyUsageFlags> p_usage, BitField<PropertyUsageFlags> p_exclude_usage = 0) const;
 	void snapshot_set_properties(const Dictionary &p_values, BitField<PropertyUsageFlags> p_usage, const Callable &p_others, const Dictionary &p_compared = Dictionary());
 	TypedArray<Dictionary> snapshot_get_connections() const;

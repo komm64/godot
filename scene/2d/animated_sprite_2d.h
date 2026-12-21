@@ -95,7 +95,7 @@ public:
 	void pause();
 	void stop();
 
-	// komm64: what play() / pause() hold outside properties (frame loses storage while playing).
+	// Playback state not stored in properties (frame loses storage while playing).
 	Dictionary snapshot_get_state() const;
 	Error snapshot_set_state(const Dictionary &p_state);
 

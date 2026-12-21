@@ -57,8 +57,7 @@ protected:
 
 	virtual void _configure_joint(RID p_joint, PhysicsBody3D *body_a, PhysicsBody3D *body_b) = 0;
 
-	// komm64: where the joint and its bodies were when it was made, which its
-	// frames on the bodies come from; _configure_joint() reads them from here.
+	// Creation-time transforms read by _configure_joint() when rebuilding from a snapshot.
 	Transform3D made_transform;
 	ObjectID made_body_ids[2];
 	Transform3D made_body_transforms[2];

@@ -297,7 +297,6 @@ void AudioStreamPlayer2D::_snapshot_start_playback(float p_from_pos) {
 	internal->ensure_playback_limit();
 	force_update_panning = true;
 
-	// Sample handling.
 	if (stream_playback->get_is_sample() && stream_playback->get_sample_playback().is_valid()) {
 		Ref<AudioSamplePlayback> sample_playback = stream_playback->get_sample_playback();
 		sample_playback->offset = p_from_pos;

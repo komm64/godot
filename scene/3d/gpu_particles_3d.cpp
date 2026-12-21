@@ -439,8 +439,6 @@ PackedStringArray GPUParticles3D::get_configuration_warnings() const {
 	return warnings;
 }
 
-// komm64: where a one-shot cycle is, the emitter's last place and velocity,
-// and the simulation the RenderingServer keeps for it.
 Dictionary GPUParticles3D::snapshot_get_state() const {
 	Dictionary state = Node3D::snapshot_get_state();
 	state["active"] = active;
@@ -455,7 +453,6 @@ Dictionary GPUParticles3D::snapshot_get_state() const {
 	return state;
 }
 
-// komm64: sets them back after the stored properties, without restarting.
 Error GPUParticles3D::snapshot_set_state(const Dictionary &p_state) {
 	Node3D::snapshot_set_state(p_state);
 	active = p_state.get("active", active);

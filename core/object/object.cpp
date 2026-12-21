@@ -686,19 +686,13 @@ Dictionary Object::snapshot_get_properties(BitField<PropertyUsageFlags> p_usage,
 	return out;
 }
 
-// komm64: sets the properties in `values` ({name: value}) in order. A plain
-// value (not an Array, Dictionary or Object) over a property holding a plain
-// value (nor an RID) is set here when it differs; any other is handed to
-// `others` as (name, listed), in its turn, to decode or compare. Properties
-// listed with a bit of `usage` when the call starts are read, each just before
-// it is set, so it sees what earlier setters changed; one not listed then (a
-// shader parameter before its shader, an Animation track not made yet) counts
-// as null. One call for what StateShot's loads did property by property.
+// Applies plain values in order (re-reading each before set to observe side effects)
+// and delegates containers/objects/RIDs to p_others; unlisted properties count as null.
 void Object::snapshot_set_properties(const Dictionary &p_values, BitField<PropertyUsageFlags> p_usage, const Callable &p_others, const Dictionary &p_compared) {
 	const auto holds = [](Variant::Type t) {
 		return t == Variant::ARRAY || t == Variant::DICTIONARY || t == Variant::OBJECT;
 	};
-	// usage 0: every property in p_values counts as listed, and no list is made.
+	// Empty usage treats all keys as listed without building a property list.
 	const bool all_listed = p_usage.is_empty();
 	HashSet<StringName> listed;
 	if (!all_listed) {
@@ -721,8 +715,7 @@ void Object::snapshot_set_properties(const Dictionary &p_values, BitField<Proper
 		}
 		const Variant::Type nt = now.get_type();
 		if (p_others.is_null()) {
-			// No one to hand the rest to: set any value that differs, an
-			// empty Object slot and null counting as the same.
+			// Without p_others, treat null and freed Object slots as equal.
 			const bool both_null = (t == Variant::NIL || (t == Variant::OBJECT && kv.value.get_validated_object() == nullptr)) &&
 					(nt == Variant::NIL || (nt == Variant::OBJECT && now.get_validated_object() == nullptr));
 			if (!both_null && (nt != t || now != kv.value)) {
@@ -739,8 +732,6 @@ void Object::snapshot_set_properties(const Dictionary &p_values, BitField<Proper
 	}
 }
 
-// komm64: only the signals added with add_user_signal(), without walking the
-// class's and the script's signals as get_signal_list() does.
 TypedArray<Dictionary> Object::snapshot_get_user_signals() const {
 	ObjectSignalLock signal_lock(this);
 	TypedArray<Dictionary> out;

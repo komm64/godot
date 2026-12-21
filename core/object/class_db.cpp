@@ -2172,10 +2172,8 @@ HashSet<StringName> ClassDB::default_values_cached;
 Mutex ClassDB::default_values_mutex;
 
 Variant ClassDB::class_get_default_property_value(const StringName &p_class, const StringName &p_property, bool *r_valid) {
-	// komm64: the cache is filled on first use, also from the editor's threaded
-	// reimport. The lock covers the tables only: building the probe object can
-	// wait on the main thread (a class may call the RenderingServer), so it is
-	// built unlocked. Two threads may probe the same class; the first one wins.
+	// Lock only the cache tables: instantiating a probe object may block on the main thread
+	// (e.g. RenderingServer). Concurrent probes of the same class are safe; first writer wins.
 	bool cached;
 	{
 		MutexLock lock(default_values_mutex);

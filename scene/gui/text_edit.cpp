@@ -8326,8 +8326,7 @@ void TextEdit::_emit_caret_changed() {
 	caret_pos_dirty = false;
 }
 
-// komm64: where the caret is in its blink. Focus coming back with a load starts
-// it over; set back after that, it blinks on from where it was.
+// Restores caret blink phase after focus resets it on load.
 Dictionary TextEdit::snapshot_get_state() const {
 	Dictionary state;
 	state["draw_caret"] = draw_caret;

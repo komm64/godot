@@ -381,7 +381,6 @@ bool RenderingServerDefault::has_os_feature(const String &p_feature) const {
 	}
 }
 
-// komm64: the TIME shaders read.
 double RenderingServerDefault::snapshot_get_shader_time() const {
 	return RSG::rasterizer->get_total_time();
 }

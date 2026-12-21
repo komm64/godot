@@ -41,10 +41,6 @@
 // So, if you pass 45 as limit, avoid numerical precision errors when angle is 45.
 #define FLOOR_ANGLE_THRESHOLD 0.01
 
-// komm64: what the last move_and_slide() left, which the next one and the
-// is_on_floor() / get_slide_collision() family read: the floor, wall and
-// ceiling it touched, the platform it stands on, its last motion and the
-// collisions of each slide.
 void CharacterBody2D::_snapshot_fields(SnapshotFields &p_f) {
 	p_f.field("floor", on_floor);
 	p_f.field("wall", on_wall);

@@ -327,8 +327,6 @@ bool RayCast3D::is_hit_back_faces_enabled() const {
 	return hit_back_faces;
 }
 
-// komm64: what the last cast found (read by is_colliding() and the like until
-// the next) and the RIDs it leaves out (its parent body's, add_exception()'s).
 void RayCast3D::_snapshot_fields(SnapshotFields &p_f) {
 	p_f.field("collided", collided);
 	p_f.object("against", against);

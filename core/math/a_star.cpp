@@ -246,9 +246,7 @@ void AStar3D::clear() {
 	points.clear();
 }
 
-// komm64: the graph as plain values for savestate systems. Points and their
-// connections are listed in the order the maps hold them, and the capacity is
-// kept, so ids, connection lists and get_point_capacity() read back the same.
+// Preserves map insertion order and capacity so IDs and get_point_capacity() match after load.
 Dictionary AStar3D::snapshot_get_state() const {
 	PackedInt64Array ids;
 	PackedVector3Array positions;
@@ -285,7 +283,6 @@ Dictionary AStar3D::snapshot_get_state() const {
 	return state;
 }
 
-// komm64: replaces the graph with one produced by snapshot_get_state().
 Error AStar3D::snapshot_set_state(const Dictionary &p_state) {
 	const PackedInt64Array ids = p_state.get("ids", PackedInt64Array());
 	const PackedVector3Array positions = p_state.get("positions", PackedVector3Array());

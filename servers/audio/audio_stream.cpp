@@ -168,18 +168,13 @@ bool AudioStreamPlaybackResampled::snapshot_get_buffer(double &r_start, uint64_t
 	if (rate <= 0) {
 		return false;
 	}
-	// The buffer holds what the last read gave: all of it, or the stream's
-	// last frames (its tail) before silence.
 	const int frames = internal_buffer_end == (unsigned int)-1 ? INTERNAL_BUFFER_LEN : int(internal_buffer_end);
 	r_start = get_playback_position() - double(frames) / rate;
 	r_mix_offset = mix_offset;
 	return r_start >= 0;
 }
 
-// komm64: reads the buffer again from p_start, at the frame it was saved at
-// (half a frame on, as seeks truncate seconds to a frame), and the read point
-// in it.
-// A read that comes up short is the tail again, silence after it.
+// Refills the resample buffer from p_start (+0.5/rate because seek() truncates seconds to frames).
 void AudioStreamPlaybackResampled::snapshot_set_buffer(double p_start, uint64_t p_mix_offset) {
 	const float rate = get_stream_sampling_rate();
 	if (rate > 0) {

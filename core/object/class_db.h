@@ -213,8 +213,7 @@ public:
 
 	static HashMap<StringName, HashMap<StringName, Variant>> default_values;
 	static HashSet<StringName> default_values_cached;
-	// komm64: the cache above is filled on first use, also from the editor's
-	// threaded reimport (a resource saver reads defaults on several threads).
+	// Guards default_values cache, which is populated lazily across reimport threads.
 	static Mutex default_values_mutex;
 
 	// Native structs, used by binder

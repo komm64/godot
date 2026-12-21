@@ -227,7 +227,6 @@ float CSGShape3D::get_smoothing_angle() const {
 
 #endif // PHYSICS_3D_DISABLED
 
-// komm64: the physics body a root shape with use_collision made; empty for none.
 TypedArray<RID> CSGShape3D::snapshot_get_bodies() const {
 	TypedArray<RID> bodies;
 	if (root_collision_instance.is_valid()) {

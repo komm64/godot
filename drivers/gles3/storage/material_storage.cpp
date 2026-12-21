@@ -1990,8 +1990,7 @@ Variant MaterialStorage::global_shader_parameter_get(const StringName &p_name) c
 	return global_shader_uniforms.variables[p_name].value;
 }
 
-// komm64: every global shader parameter's type and value, by name. Unlike
-// global_shader_parameter_get, works outside the editor: a save reads it once.
+// Unlike global_shader_parameter_get(), works outside the editor for snapshots.
 Dictionary MaterialStorage::snapshot_get_global_shader_parameters() const {
 	Dictionary out;
 	for (const KeyValue<StringName, GlobalShaderUniforms::Variable> &E : global_shader_uniforms.variables) {
