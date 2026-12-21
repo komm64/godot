@@ -609,8 +609,6 @@ void JoltSpace3D::set_max_debug_contacts(int p_count) {
 
 #endif
 
-// The space's areas and bodies but its default area, in the order they were
-// made (their RIDs').
 LocalVector<JoltObject3D *> JoltSpace3D::snapshot_objects() {
 	flush_pending_objects();
 	JPH::BodyIDVector ids;
@@ -631,9 +629,6 @@ LocalVector<JoltObject3D *> JoltSpace3D::snapshot_objects() {
 	return out;
 }
 
-// The joints between the listed bodies, each with its key: its bodies' places
-// in the list (UINT32_MAX for none) and its type, in the order of the keys,
-// then of when they were made.
 struct SnapshotJoint {
 	uint32_t a = UINT32_MAX;
 	uint32_t b = UINT32_MAX;
@@ -700,19 +695,7 @@ static void _snapshot_read(JPH::StateRecorder &p_recorder, Vector3 &r_v) {
 	p_recorder.Read(r_v.z);
 }
 
-// The state, the same for the same world however it was made: the objects in
-// the order of their body ids; the default area's and the objects' body ids
-// and each one's place among its owner's (in the order they were made); the
-// objects whose queries (state sync, area events) are due at the next sync,
-// in their order; the objects whose contact cache a change made invalid for
-// the next step; what the last step left each body for the game to read
-// (gravity, damping, contacts, a contact's collider by its place in the
-// list); each joint's solver state (its warm start, found again by its
-// bodies' places and its type); the active bodies in Jolt's order (each step
-// goes by it) and the body ids it gives out next (Jolt's own state leaves
-// both out); then Jolt's own state of the system (bodies
-// and contacts; its constraints are the joints', made again in their own
-// order).
+// Captures full deterministic space state alongside Jolt's SaveState (which omits active order and body ID state).
 Dictionary JoltSpace3D::snapshot_get_state() {
 	LocalVector<JoltObject3D *> objects = snapshot_objects();
 	HashMap<const JoltObject3D *, uint32_t> rank;
@@ -817,8 +800,7 @@ Dictionary JoltSpace3D::snapshot_get_state() {
 		recorder.Write(uint32_t(blob.size()));
 		recorder.WriteBytes(blob.data(), blob.size());
 	}
-	// The active bodies in Jolt's order (each step goes by it: the queries
-	// due are queued in it), which its own state leaves out.
+	// Jolt's SaveState omits active-body order, which determines step and query order.
 	{
 		HashMap<uint32_t, uint32_t> by_id;
 		for (uint32_t i = 0; i < count; i++) {
@@ -851,11 +833,7 @@ Dictionary JoltSpace3D::snapshot_get_state() {
 	return out;
 }
 
-// Each saved object is found again by its owner (the k-th of an owner's, in
-// the order they were made), gets the body id it had (made again with it
-// where it has another), then Jolt's state is set. Fails before anything is
-// changed unless the space holds the same objects by owner, and its default
-// area is the one saved.
+// Validates snapshot against current space objects before mutating, then restores body IDs and Jolt state.
 bool JoltSpace3D::snapshot_set_state(const PackedInt64Array &p_owners, const PackedByteArray &p_state) {
 	JPH::StateRecorderImpl recorder;
 	recorder.WriteBytes(p_state.ptr(), p_state.size());
@@ -990,10 +968,8 @@ bool JoltSpace3D::snapshot_set_state(const PackedInt64Array &p_owners, const Pac
 	for (uint32_t i = 0; i < count; i++) {
 		ERR_FAIL_COND_V_MSG(objects[i]->get_jolt_id() != ids[i], false, "Physics snapshot: a body could not get its saved id back.");
 	}
-	// The ids given out next: those that would have been.
 	ERR_FAIL_COND_V_MSG(!physics_system->RestoreBodyIDState(recorder), false, "Physics snapshot: broken body id state.");
-	// Active in the saved order: all put to sleep, then woken in it. Jolt's
-	// state then wakes none (they are as saved) and sets their velocities.
+	// Re-activate bodies in saved order before RestoreState sets their velocities.
 	{
 		JPH::BodyInterface &body_iface = physics_system->GetBodyInterfaceNoLock();
 		for (const JPH::EBodyType type : { JPH::EBodyType::RigidBody, JPH::EBodyType::SoftBody }) {
@@ -1016,16 +992,12 @@ bool JoltSpace3D::snapshot_set_state(const PackedInt64Array &p_owners, const Pac
 	if (!physics_system->RestoreState(recorder)) {
 		return false;
 	}
-	// The contact caches valid as saved: the load set shapes (made the bodies'
-	// collision again), each of which made its body's invalid.
+	// Reset contact-cache invalidations caused by shape setup during load, then re-apply saved ones.
 	physics_system->ResetContactCacheInvalidation();
 	for (uint32_t i : invalid) {
 		get_body_iface().InvalidateContactCache(ids[i]);
 	}
-	// Joints after the bodies are back: putting a body back makes its joints
-	// again, and the system's order of them (the solver's) changes. Taken out
-	// and added again in the saved order, the joints' constraints (the only
-	// ones) are in that order.
+	// Restore joint states and re-add constraints in saved order (re-adding bodies recreates joints out of order).
 	struct Ordered {
 		uint32_t order = 0;
 		JPH::Constraint *constraint = nullptr;
@@ -1060,7 +1032,6 @@ bool JoltSpace3D::snapshot_set_state(const PackedInt64Array &p_owners, const Pac
 	for (KeyValue<uint32_t, Step> &E : steps) {
 		objects[E.key]->as_body()->snapshot_set_step(E.value.gravity, E.value.linear_damp, E.value.angular_damp, E.value.contacts);
 	}
-	// The queries due at the next sync: those, in that order.
 	for (JoltObject3D *object : objects) {
 		if (JoltBody3D *body = object->as_body()) {
 			dequeue_call_queries(body->get_call_queries_element());

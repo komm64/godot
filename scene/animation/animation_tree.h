@@ -536,8 +536,6 @@ public:
 	}
 #endif
 
-	// komm64: every parameter (read-only ones too) and each state machine's
-	// playback, set back in place: the playback objects stay the same.
 	Dictionary snapshot_get_state() const;
 	Error snapshot_set_state(const Dictionary &p_state);
 	Dictionary snapshot_get_own_objects() const;

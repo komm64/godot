@@ -504,8 +504,6 @@ float GPUParticles2D::get_amount_ratio() const {
 	return amount_ratio;
 }
 
-// komm64: where a one-shot cycle is, the emitter's last place and velocity,
-// and the simulation the RenderingServer keeps for it.
 Dictionary GPUParticles2D::snapshot_get_state() const {
 	Dictionary state;
 	state["active"] = active;
@@ -520,7 +518,6 @@ Dictionary GPUParticles2D::snapshot_get_state() const {
 	return state;
 }
 
-// komm64: sets them back after the stored properties, without restarting.
 Error GPUParticles2D::snapshot_set_state(const Dictionary &p_state) {
 	active = p_state.get("active", active);
 	signal_canceled = p_state.get("signal_canceled", signal_canceled);
@@ -533,7 +530,6 @@ Error GPUParticles2D::snapshot_set_state(const Dictionary &p_state) {
 	RS::get_singleton()->particles_set_emitter_velocity(particles, previous_velocity);
 	Dictionary simulation = Dictionary(p_state.get("particles", Dictionary())).duplicate();
 	if (is_inside_tree()) {
-		// What it collides with is drawn in its viewport.
 		simulation["render_target"] = RS::get_singleton()->viewport_get_render_target(get_viewport()->get_viewport_rid());
 	}
 	RS::get_singleton()->snapshot_set_particles_state(particles, simulation);

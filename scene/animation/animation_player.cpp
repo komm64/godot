@@ -743,7 +743,6 @@ Dictionary AnimationPlayer::snapshot_get_state() const {
 		state["custom_speed"] = playback.current.speed_scale;
 		state["start_time"] = playback.current.start_time;
 		state["end_time"] = playback.current.end_time;
-		// Just started (its first key not processed yet), or sought and not processed since.
 		state["started"] = playback.started;
 		state["seeked"] = playback.seeked;
 		Array blends;
@@ -771,9 +770,7 @@ Dictionary AnimationPlayer::snapshot_get_state() const {
 	return state;
 }
 
-// komm64: puts the player where it was, without applying a track or emitting a
-// signal: what the tracks wrote is restored with the rest of a save, and no
-// game code runs during a restore. It goes on from there on its next process.
+// Restores playback position without applying tracks or emitting signals (track targets are restored separately).
 Error AnimationPlayer::snapshot_set_state(const Dictionary &p_state) {
 	Playback &c = playback;
 	c.blend.clear();

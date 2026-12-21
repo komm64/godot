@@ -76,8 +76,7 @@ void WorldEnvironment::_notification(int p_what) {
 	}
 }
 
-// komm64: only the editor shows the warnings; a running game is not left a
-// deferred call for them each time what its world uses changes.
+// Skip queuing deferred warning updates outside the editor.
 void WorldEnvironment::_update_warnings(const String &p_group) {
 #ifdef TOOLS_ENABLED
 	if (Engine::get_singleton()->is_editor_hint()) {

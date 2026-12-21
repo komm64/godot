@@ -88,9 +88,7 @@ private:
 	bool local_to_scene = false;
 	friend class SceneState;
 	Node *local_scene = nullptr;
-	// komm64: the file this resource was duplicated from, directly or through
-	// copies of copies, or read from by its own method (snapshot_origin_method);
-	// empty for anything else. Snapshots rebuild a copy from it.
+	// Source file (and optional loader method) for rebuilding duplicates in snapshots.
 	String snapshot_origin;
 	StringName snapshot_origin_method;
 
@@ -162,7 +160,6 @@ public:
 	bool snapshot_is_modified() const { return _snapshot_modified; }
 	void snapshot_mark_modified() { _snapshot_modified = true; }
 	void snapshot_clear_modified() { _snapshot_modified = false; }
-	// komm64: called by a method that reads this resource's contents from a file.
 	void snapshot_set_read_from(const String &p_path, const StringName &p_method);
 	Ref<Resource> duplicate_deep(ResourceDeepDuplicateMode p_deep_subresources_mode = RESOURCE_DEEP_DUPLICATE_INTERNAL) const;
 	Ref<Resource> _duplicate_from_variant(bool p_deep, ResourceDeepDuplicateMode p_deep_subresources_mode, int p_recursion_count) const;

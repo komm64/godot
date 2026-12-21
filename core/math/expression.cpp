@@ -1515,8 +1515,7 @@ String Expression::get_error_text() const {
 	return error_str;
 }
 
-// komm64: the parsed text and the error state, for savestate systems. The
-// parse tree is made again from the text; it is unused while an error is set.
+// Parse tree is rebuilt on load from expression text unless error_set is true.
 Dictionary Expression::snapshot_get_state() const {
 	Dictionary state;
 	state["expression"] = expression;
@@ -1531,7 +1530,6 @@ Dictionary Expression::snapshot_get_state() const {
 	return state;
 }
 
-// komm64: restores a state produced by snapshot_get_state().
 Error Expression::snapshot_set_state(const Dictionary &p_state) {
 	const String text = p_state.get("expression", String());
 	const PackedStringArray names = p_state.get("input_names", PackedStringArray());

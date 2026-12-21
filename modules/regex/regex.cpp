@@ -368,7 +368,6 @@ String RegEx::get_pattern() const {
 	return pattern;
 }
 
-// komm64: the pattern and whether it compiled, for savestate systems.
 Dictionary RegEx::snapshot_get_state() const {
 	Dictionary state;
 	state["pattern"] = pattern;
@@ -376,7 +375,6 @@ Dictionary RegEx::snapshot_get_state() const {
 	return state;
 }
 
-// komm64: compiles the saved pattern again, or keeps it uncompiled as saved.
 Error RegEx::snapshot_set_state(const Dictionary &p_state) {
 	const String saved = p_state.get("pattern", String());
 	if ((bool)p_state.get("valid", false)) {

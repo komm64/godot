@@ -1604,8 +1604,7 @@ bool Input::is_using_accumulated_input() {
 	return use_accumulated_input;
 }
 
-// komm64: what scripts (and other bound code) parse always passes, so a
-// tool that drives the game can keep the devices out while it runs.
+// Script-injected events bypass ignore_device_input.
 void Input::_parse_input_event_bind(const Ref<InputEvent> &p_event) {
 	_THREAD_SAFE_METHOD_
 	script_event_depth++;
@@ -1613,9 +1612,7 @@ void Input::_parse_input_event_bind(const Ref<InputEvent> &p_event) {
 	script_event_depth--;
 }
 
-// komm64: while on, input from the devices (keyboard, mouse, touch, pen,
-// joypads) is dropped, and turning it on lets go of everything held, so a key
-// held at that moment is not stuck down. Input that scripts parse passes.
+// Drop device input and release held state so keys do not stick.
 void Input::set_ignore_device_input(bool p_ignore) {
 	_THREAD_SAFE_METHOD_
 	if (ignore_device_input == p_ignore) {
@@ -1636,8 +1633,7 @@ void Input::set_ignore_device_input(bool p_ignore) {
 		if (E.value.cache.pressed) {
 			action_release(E.key);
 		} else {
-			// Below-deadzone stick input still contributes to raw strength and
-			// get_vector(). Forget it without generating a release edge.
+			// Clear below-deadzone stick state without emitting a release edge.
 			E.value.device_states.clear();
 			E.value.cache = {};
 		}

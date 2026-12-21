@@ -37,10 +37,7 @@
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
 
-// komm64: where the camera is on its way to (smoothing, drag) and the view it
-// last gave its viewport. Entering the tree snaps a camera to its target; set
-// back after that, it goes on smoothly from where it was, and the frame drawn
-// right after shows what was shown.
+// Restores smoothing/drag state and viewport transform so entering the tree does not snap the camera.
 Dictionary Camera2D::snapshot_get_state() const {
 	Dictionary state;
 	state["camera_pos"] = camera_pos;

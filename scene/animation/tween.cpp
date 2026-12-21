@@ -488,8 +488,7 @@ static Ref<Tweener> _create_tweener_from_snapshot(const Dictionary &p_state, Twe
 		Variant final_val = p_state.get("base_final_val", p_state.get("final_val", Variant()));
 		double duration = p_state.get("duration", 0.0);
 
-		// A target freed since the save: the tweener finishes when it steps,
-		// as it does when its target is freed while it runs.
+		// Use a temporary deleted Object when target is gone so the tweener finishes on its next step.
 		Object *gone = target_object == nullptr ? memnew(Object) : nullptr;
 		Ref<PropertyTweener> property_tweener;
 		property_tweener.instantiate(gone ? gone : target_object, property, final_val, duration);

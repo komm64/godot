@@ -103,10 +103,7 @@ void Node3D::_update_rotation_and_scale() const {
 	_clear_dirty_bits(DIRTY_EULER_ROTATION_AND_SCALE);
 }
 
-// komm64: the rotation and scale the node keeps beside its transform, when
-// they were set themselves (by set_rotation(), an animation) and are not just
-// read back from the transform: the next set_rotation() builds on them, and
-// read back they can be off in the last bit.
+// Preserves cached Euler rotation and scale when clean to avoid decompose rounding drift.
 Dictionary Node3D::snapshot_get_state() const {
 	Dictionary state;
 	if (!_test_dirty_bits(DIRTY_EULER_ROTATION_AND_SCALE)) {
@@ -118,7 +115,6 @@ Dictionary Node3D::snapshot_get_state() const {
 	return state;
 }
 
-// komm64: sets them back after the stored transform, which they make.
 Error Node3D::snapshot_set_state(const Dictionary &p_state) {
 	const Dictionary kept = p_state.get("node_3d", Dictionary());
 	if (!kept.is_empty()) {

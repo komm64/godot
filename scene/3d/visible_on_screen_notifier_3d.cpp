@@ -69,9 +69,7 @@ AABB VisibleOnScreenNotifier3D::get_aabb() const {
 	return aabb;
 }
 
-// komm64: whether it is on screen. Set back by a savestate load, so a
-// notifier that was on screen sends no screen_entered again, and sends
-// screen_exited if it is not drawn in the next frame.
+// Restores on_screen state so restored notifiers do not re-emit screen_entered.
 Dictionary VisibleOnScreenNotifier3D::snapshot_get_state() const {
 	Dictionary state = Node3D::snapshot_get_state();
 	state["on_screen"] = on_screen;

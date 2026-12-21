@@ -4446,13 +4446,9 @@ void DisplayServerWindows::process_events() {
 	// - WM_MOUSEMOVE and WM_NCMOUSEMOVE are synthesized on demand from the
 	//   hardware input stream, so while the mouse is moving, the queue never
 	//   reads empty and an unbounded pump spins until the mouse stops. Motion
-	//   older than this call is drained; the first one that arrived during it
-	//   is the last to be dispatched until the next frame. A fixed number per
-	//   frame is not enough: Windows only coalesces adjacent motion, so input
-	//   in between (such as the repeats of a held key) leaves several in the
-	//   queue, and every PeekMessage() that has to skip them sends a
-	//   WM_NCHITTEST for each. If they arrive faster than they are taken, the
-	//   pump gets slower every frame until the window freezes.
+	//   older than this call is drained, stopping at the first motion that
+	//   arrives during it. A fixed cap fails because interleaved input breaks
+	//   Windows coalescing, and skipping queued motion triggers WM_NCHITTEST per item.
 	// - Everything else (keys, characters, mouse buttons, wheel, system
 	//   messages) is discrete and low-rate, and is drained fully. Capping these
 	//   would split the WM_CHAR posted by TranslateMessage() from its
@@ -8532,8 +8528,7 @@ DisplayServerWindows::~DisplayServerWindows() {
 		}
 #endif
 #ifdef GLES3_ENABLED
-		// komm64: as delete_sub_window() does, the GL managers let go of the
-		// window before it is destroyed; their destructors delete the contexts.
+		// Detach GL managers before destroying the window (matching delete_sub_window()).
 #ifdef ANGLE_ENABLED
 		if (gl_manager_angle) {
 			gl_manager_angle->window_destroy(DisplayServerEnums::MAIN_WINDOW_ID);

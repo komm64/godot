@@ -587,8 +587,7 @@ public:
 	void set_max_fps(int p_fps);
 	int get_max_fps() const;
 
-	// komm64: what scripts see of the frame counters is shifted as the
-	// ticks are (snapshot_set_clock).
+	// Frame counter offsets applied by snapshot_set_clock().
 	int64_t snapshot_process_offset = 0;
 	int64_t snapshot_physics_offset = 0;
 	int64_t snapshot_drawn_offset = 0;

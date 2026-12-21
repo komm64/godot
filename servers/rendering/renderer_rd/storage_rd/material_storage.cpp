@@ -707,8 +707,7 @@ RD::PipelineColorBlendState::Attachment MaterialStorage::ShaderData::blend_mode_
 			attachment.dst_alpha_blend_factor = RD::BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
 		} break;
 		case BLEND_MODE_TRANSMITTANCE_MIX: {
-			// Transmittance accumulator write from straight RGBA:
-			// rgb accumulates src.rgb * src.a, alpha stores remaining background visibility.
+			// Straight-RGBA transmittance write: RGB accumulates src.rgb * src.a; alpha tracks remaining visibility.
 			attachment.enable_blend = true;
 			attachment.alpha_blend_op = RD::BLEND_OP_ADD;
 			attachment.color_blend_op = RD::BLEND_OP_ADD;
@@ -1945,8 +1944,7 @@ Variant MaterialStorage::global_shader_parameter_get(const StringName &p_name) c
 	return global_shader_uniforms.variables[p_name].value;
 }
 
-// komm64: every global shader parameter's type and value, by name. Unlike
-// global_shader_parameter_get, works outside the editor: a save reads it once.
+// Returns all global shader parameter types/values; works outside the editor unlike global_shader_parameter_get.
 Dictionary MaterialStorage::snapshot_get_global_shader_parameters() const {
 	Dictionary out;
 	for (const KeyValue<StringName, GlobalShaderUniforms::Variable> &E : global_shader_uniforms.variables) {

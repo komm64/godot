@@ -363,9 +363,7 @@ Dictionary AudioStreamPlayerInternal::snapshot_get_state(const Ref<AudioStreamPl
 		}
 		Dictionary entry;
 		entry["position"] = AudioServer::get_singleton()->get_playback_position(playback);
-		// A started playback has read ahead into its buffer: started again where
-		// the buffered frames begin, at the same read point, it plays on as saved.
-		// A paused one (stream_paused, or the tree paused) keeps its buffer too.
+		// Save read-ahead buffer start and mix offset so resampled playbacks resume seamlessly.
 		AudioStreamPlaybackResampled *resampled = Object::cast_to<AudioStreamPlaybackResampled>(playback.ptr());
 		double start = 0;
 		uint64_t mix_offset = 0;

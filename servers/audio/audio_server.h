@@ -367,8 +367,7 @@ public:
 		ERR_FAIL_V(1);
 	}
 
-	// komm64: frame audio (main.cpp) lines the mix blocks up with the frame
-	// count scripts see, so a load into another process mixes the same blocks.
+	// Aligns mix blocks with the frame count so restores in another process mix identically.
 	void snapshot_set_frames_left_to_mix(int p_frames) { to_mix = p_frames; }
 	uint32_t snapshot_get_mix_buffer_size() const { return buffer_size; }
 
@@ -417,8 +416,7 @@ public:
 
 	void add_bus_effect(int p_bus, const Ref<AudioEffect> &p_effect, int p_at_pos = -1);
 	void remove_bus_effect(int p_bus, int p_effect);
-	// komm64: drops every bus's effects. A bus effect can be an extension's
-	// class: Main lets go of them before the extensions are deinitialized.
+	// Drops all bus effects before extensions are deinitialized (effects may be extension classes).
 	void release_bus_effects();
 
 	int get_bus_effect_count(int p_bus);

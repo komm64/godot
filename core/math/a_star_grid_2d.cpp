@@ -605,9 +605,7 @@ void AStarGrid2D::clear() {
 	region = Rect2i();
 }
 
-// komm64: the built grid's cells as plain values for savestate systems. The
-// stored properties are not included. A grid that is dirty has nothing to read
-// until update() builds it again from the properties.
+// Serializes cell overrides only; a dirty grid has none until update() runs.
 Dictionary AStarGrid2D::snapshot_get_state() const {
 	Dictionary state;
 	state["dirty"] = dirty;
@@ -627,8 +625,6 @@ Dictionary AStarGrid2D::snapshot_get_state() const {
 	return state;
 }
 
-// komm64: builds the grid from the properties already set and gives its cells
-// the state produced by snapshot_get_state().
 Error AStarGrid2D::snapshot_set_state(const Dictionary &p_state) {
 	dirty = true;
 	if ((bool)p_state.get("dirty", true)) {

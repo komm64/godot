@@ -2359,9 +2359,7 @@ Error RenderingDevice::texture_update(RID p_texture, uint32_t p_layer, const Vec
 					copy_region.buffer_offset = alloc_offset;
 					copy_region.row_pitch = region_pitch;
 					copy_region.texture_subresource.aspect = texture->read_aspect_flags.has_flag(RDD::TEXTURE_ASPECT_DEPTH_BIT) ? RDD::TEXTURE_ASPECT_DEPTH : RDD::TEXTURE_ASPECT_COLOR;
-					// Add base offsets so slice views write to the correct parent mip/layer
-					// (texture->driver_id is the parent VkImage; ImageView's subresourceRange
-					// is not consulted by vkCmdCopyBufferToImage). See issue #30.
+					// Add base offsets for slice views: vkCmdCopyBufferToImage uses the parent VkImage directly (#30).
 					copy_region.texture_subresource.mipmap = mm_i + texture->base_mipmap;
 					copy_region.texture_subresource.layer = p_layer + texture->base_layer;
 					copy_region.texture_offset = Vector3i(x, y, z);
@@ -2705,9 +2703,7 @@ Vector<uint8_t> RenderingDevice::texture_get_data(RID p_texture, uint32_t p_laye
 		for (uint32_t i = 0; i < tex->mipmaps; i++) {
 			RDD::TextureSubresource subres;
 			subres.aspect = aspect;
-			// Add base offsets so slice views read the correct parent mip/layer
-			// (tex->driver_id is the parent VkImage; vkCmdCopyImageToBuffer ignores
-			// the ImageView's subresourceRange). See issue #30.
+			// Add base offsets for slice views: vkCmdCopyImageToBuffer uses the parent VkImage directly (#30).
 			subres.layer = p_layer + tex->base_layer;
 			subres.mipmap = i + tex->base_mipmap;
 
@@ -2878,8 +2874,7 @@ Error RenderingDevice::texture_get_data_async(RID p_texture, uint32_t p_layer, c
 					copy_region.buffer_offset = block_write_offset;
 					copy_region.row_pitch = region_pitch;
 					copy_region.texture_subresource.aspect = tex->read_aspect_flags.has_flag(RDD::TEXTURE_ASPECT_DEPTH_BIT) ? RDD::TEXTURE_ASPECT_DEPTH : RDD::TEXTURE_ASPECT_COLOR;
-					// Add base offsets so slice views read the correct parent mip/layer.
-					// See issue #30 (also applied in texture_get_data and texture_update).
+					// Add base offsets for slice views (see #30, matching texture_get_data/texture_update).
 					copy_region.texture_subresource.mipmap = i + tex->base_mipmap;
 					copy_region.texture_subresource.layer = p_layer + tex->base_layer;
 					copy_region.texture_offset = Vector3i(x, y, z);
@@ -3544,8 +3539,7 @@ RenderingDevice::FramebufferFormatID RenderingDevice::_framebuffer_format_stable
 RenderingDevice::FramebufferFormatID RenderingDevice::framebuffer_format_create_multipass(const Vector<AttachmentFormat> &p_attachments, const Vector<FramebufferPass> &p_passes, uint32_t p_view_count, int32_t p_vrs_attachment) {
 	_THREAD_SAFE_METHOD_
 
-	// Copy capabilities do not affect a render pass; textures may have more than a script asked for.
-	// An unused attachment's flags are a marker, not capabilities: they stay as they are.
+	// Ignore copy/update flags (irrelevant to render passes) while preserving UNUSED_ATTACHMENT markers.
 	Vector<AttachmentFormat> attachments = p_attachments;
 	for (AttachmentFormat &attachment : attachments) {
 		if (attachment.usage_flags == AttachmentFormat::UNUSED_ATTACHMENT) {
@@ -9941,8 +9935,7 @@ RenderingDevice::RenderingDevice() {
 /**** BINDERS ****/
 /*****************/
 
-// A value as plain data: RD argument objects can be reused and changed by the
-// caller after the call, and a snapshot has to outlive them.
+// Copies RD argument objects into plain data because callers may mutate or reuse them.
 static Variant _snapshot_encode(const Variant &p_value) {
 	if (p_value.get_type() == Variant::ARRAY) {
 		Array out;
@@ -9960,8 +9953,7 @@ static Variant _snapshot_encode(const Variant &p_value) {
 	}
 	Dictionary out;
 	out["__class"] = object->get_class();
-	// Where an argument loaded from a file came from, so a snapshot can load
-	// it again instead of keeping its contents.
+	// Record file path so snapshots reload the resource instead of embedding its contents.
 	const Resource *resource = Object::cast_to<Resource>(object);
 	if (resource != nullptr && resource->get_path().begins_with("res://")) {
 		out["__path"] = resource->get_path();
@@ -10004,10 +9996,7 @@ int64_t RenderingDevice::_snapshot_record_format(int64_t p_id, const String &p_m
 	return p_id;
 }
 
-// komm64: what a script writes into a resource it made is kept in its record
-// (a record holds the creation data, then each write on top), so the record
-// makes the resource again with what the CPU last wrote. What the GPU writes
-// is only in snapshot_get_content.
+// Mirrors CPU writes into the creation record; GPU writes are captured separately in snapshot_get_content().
 void RenderingDevice::_snapshot_buffer_write(RID p_buffer, uint32_t p_offset, uint32_t p_size, const uint8_t *p_data) {
 	_THREAD_SAFE_METHOD_
 	SnapshotRecord *record = snapshot_records.getptr(p_buffer);
@@ -10118,8 +10107,6 @@ void RenderingDevice::_snapshot_texture_write(RID p_texture, uint32_t p_layer, c
 	record->args = args;
 }
 
-// The creation arguments of `p_rid`, with its current contents where the call
-// takes initial data: calling the method with these makes an equal resource.
 Array RenderingDevice::snapshot_get_content(RID p_rid) {
 	ERR_RENDER_THREAD_GUARD_V(Array());
 	_THREAD_SAFE_METHOD_
@@ -10173,8 +10160,6 @@ static void _snapshot_collect_arg_rids(const Variant &p_value, Dictionary &r_out
 	}
 }
 
-// komm64: the RIDs in `p_rids` (as {rid: true}) and everything the creation
-// arguments of the recorded ones refer to, transitively.
 Dictionary RenderingDevice::snapshot_get_dependencies(const Dictionary &p_rids) {
 	_THREAD_SAFE_METHOD_
 
@@ -10196,14 +10181,11 @@ Dictionary RenderingDevice::snapshot_get_dependencies(const Dictionary &p_rids) 
 	return out;
 }
 
-// The texture a shared view looks into, or `p_texture` when it is not a view.
 RID RenderingDevice::snapshot_get_texture_base(RID p_texture) {
 	Texture *texture = texture_owner.get_or_null(p_texture);
 	return texture != nullptr && texture->owner.is_valid() ? texture->owner : p_texture;
 }
 
-// Every resource and format scripts created, oldest first. A format entry has
-// "format_id" instead of "rid".
 TypedArray<Dictionary> RenderingDevice::snapshot_get_records() {
 	_THREAD_SAFE_METHOD_
 
@@ -10284,8 +10266,7 @@ RID RenderingDevice::_texture_create(const Ref<RDTextureFormat> &p_format, const
 		ERR_FAIL_COND_V(byte_slice.is_empty(), RID());
 		data.push_back(byte_slice);
 	}
-	// Everything a script creates must be able to come back from a snapshot,
-	// and a target saved without its contents comes back cleared (texture_clear).
+	// Ensure script-created textures support snapshot readback, upload, and clear.
 	TextureFormat format = p_format->base;
 	if (format.samples == TEXTURE_SAMPLES_1 && !(format.usage_bits & TEXTURE_USAGE_TRANSIENT_BIT)) {
 		format.usage_bits |= TEXTURE_USAGE_CAN_COPY_FROM_BIT | TEXTURE_USAGE_CAN_UPDATE_BIT | TEXTURE_USAGE_CAN_COPY_TO_BIT;

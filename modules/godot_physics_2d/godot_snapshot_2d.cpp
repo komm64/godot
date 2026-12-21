@@ -32,8 +32,6 @@
 
 #include "godot_physics_server_2d.h"
 
-/* VALUES */
-
 void GodotSnapshot2D::_raw(void *p_data, int p_size) {
 	if (!reading) {
 		state.resize(state_pos + p_size);
@@ -133,8 +131,6 @@ void GodotSnapshot2D::_items(C &r_items) {
 	}
 }
 
-/* MEMBERS */
-
 void GodotSnapshot2D::_fields(GodotCollisionObject2D &r_object) {
 	_values(r_object.transform, r_object.inv_transform, r_object.pickable, r_object.collision_mask, r_object.collision_layer,
 			r_object.collision_priority);
@@ -217,8 +213,6 @@ void GodotSnapshot2D::_fields(GodotArea2Pair2D &r_pair) {
 	_values(r_pair.colliding_a, r_pair.colliding_b,
 			r_pair.process_collision_a, r_pair.process_collision_b, r_pair.area_a_monitorable, r_pair.area_b_monitorable);
 }
-
-/* SPACE */
 
 HashSet<GodotConstraint2D *> GodotSnapshot2D::_found_constraints() const {
 	HashSet<GodotConstraint2D *> ret;
@@ -381,7 +375,6 @@ void GodotSnapshot2D::_exceptions(GodotBody2D &r_body) {
 	}
 }
 
-// What an area has yet to report.
 void GodotSnapshot2D::_monitored(HashMap<GodotArea2D::BodyKey, GodotArea2D::BodyState, GodotArea2D::BodyKey> &r_monitored) {
 	LocalVector<Pair<GodotArea2D::BodyKey, int>> changes;
 	for (const KeyValue<GodotArea2D::BodyKey, GodotArea2D::BodyState> &E : r_monitored) {
@@ -480,8 +473,6 @@ bool GodotSnapshot2D::set_space(GodotSpace2D *p_space, const PackedInt64Array &p
 	return GodotSnapshot2D(p_state, p_owners)._space(p_space);
 }
 
-/* ONE OBJECT */
-
 Dictionary GodotSnapshot2D::get_object(GodotCollisionObject2D *p_object) {
 	GodotSnapshot2D snapshot;
 	snapshot._fields(*p_object);
@@ -559,8 +550,6 @@ Dictionary GodotSnapshot2D::get_joint(GodotJoint2D *p_joint) {
 void GodotSnapshot2D::set_joint(GodotJoint2D *p_joint, const Dictionary &p_state) {
 	GodotSnapshot2D(p_state["fields"])._fields(*p_joint);
 }
-
-/* SERVER */
 
 Dictionary GodotPhysicsServer2D::snapshot_get_object(RID p_rid) {
 	_update_shapes();

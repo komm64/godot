@@ -212,8 +212,6 @@ private:
 
 	void _update_simulator_path();
 
-	// komm64: the joint's frame on the parent bone, from where the two were
-	// when it was made.
 	Transform3D made_local_a;
 	bool made = false;
 	bool remake_as_made = false;

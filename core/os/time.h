@@ -77,20 +77,15 @@ public:
 	uint64_t get_ticks_msec() const;
 	uint64_t get_ticks_usec() const;
 
-	// komm64: scripts see the ticks plus an offset, so a loaded save's clock
-	// goes on from where it was. Engine code reads the real ticks. Under
-	// --fixed-fps the ticks are a virtual clock, frames / fps, and the offset
-	// is kept in frames, so a load at any frame count rounds the same way.
+	// Script tick offsets for snapshot restore (engine code still reads real ticks).
+	// Under --fixed-fps, the offset is stored in frames to preserve rounding.
 	int64_t snapshot_ticks_offset_usec = 0;
 	int64_t snapshot_ticks_offset_frames = 0;
 	uint64_t _script_get_ticks_msec() const;
 	uint64_t _script_get_ticks_usec() const;
 	uint64_t snapshot_get_real_ticks_usec() const;
-	// Makes the script ticks read `p_ticks_usec` now (a save's clock).
 	void snapshot_set_script_ticks_usec(int64_t p_ticks_usec);
-	// While held, the script ticks stand still; released, they go on from
-	// where they stood. Code that runs outside game time (a save's or a
-	// load's handlers) holds them, so the game never sees them run back.
+	// Freezes script ticks during non-game work (e.g. snapshot handlers) so time does not jump.
 	bool snapshot_ticks_held = false;
 	int64_t snapshot_held_ticks_usec = 0;
 	void snapshot_set_ticks_held(bool p_held);

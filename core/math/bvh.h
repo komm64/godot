@@ -133,7 +133,7 @@ public:
 		return h;
 	}
 
-	// Puts back an item as a save found it. What it pairs with is the caller's to put back, with restore_pair().
+	// Restores an item; caller must re-add its pairs with restore_pair().
 	BVHHandle restore(T *p_userdata, uint32_t p_tree_id, uint32_t p_tree_collision_mask, const BOUNDS &p_expanded_aabb, int p_subindex, bool p_changed) {
 		BVH_LOCKED_FUNCTION
 		BVHHandle h = tree.item_add(p_userdata, true, p_expanded_aabb, p_subindex, p_tree_id, p_tree_collision_mask);

@@ -38,10 +38,7 @@
 #include <type_traits>
 #include <utility>
 
-// komm64: one field list for a snapshot_get_state() and its snapshot_set_state(),
-// so that a field cannot be saved and then forgotten on load, or the other way.
-// Saving copies each field into the dictionary; loading copies it back, or
-// its default when the key is absent.
+// Shared field descriptor for snapshot_get_state()/snapshot_set_state() to keep save and load in sync.
 class SnapshotFields {
 	Dictionary dict;
 	bool saving;
@@ -62,7 +59,6 @@ public:
 		}
 	}
 
-	// An object held by its id, saved as the object.
 	void object(const char *p_key, ObjectID &r_id) {
 		if (saving) {
 			dict[p_key] = r_id.is_valid() ? Variant(ObjectDB::get_instance(r_id)) : Variant();
@@ -72,9 +68,7 @@ public:
 		}
 	}
 
-	// A collider held by id and RID. The RID is saved too when it is not the
-	// object's own (a GridMap's octant body); otherwise it is the object's own
-	// RID after a load.
+	// Saves the RID only when it differs from the object's own (e.g. GridMap octant bodies).
 	template <typename CollisionObject>
 	void collider(const char *p_key, const char *p_rid_key, ObjectID &r_id, RID &r_rid) {
 		if (saving) {
@@ -90,7 +84,7 @@ public:
 		}
 	}
 
-	// A set of RIDs, left as it is when the key is absent.
+	// Preserves existing set if key is absent on load.
 	void rids(const char *p_key, HashSet<RID> &r_set) {
 		if (saving) {
 			Array a;
@@ -109,8 +103,6 @@ public:
 		}
 	}
 
-	// The first r_count items of a list, each a dictionary of its fields:
-	// p_each(SnapshotFields &, int index). Loading sets r_count, at most p_max.
 	template <typename F>
 	void items(const char *p_key, int &r_count, int p_max, F p_each) {
 		if (saving) {
@@ -131,8 +123,6 @@ public:
 		}
 	}
 
-	// A list (Vector, LocalVector) of items, each a dictionary of its fields:
-	// p_each(SnapshotFields &, Item &). Loading makes the list again.
 	template <typename List, typename F>
 	void list(const char *p_key, List &r_list, F p_each) {
 		using Item = std::remove_cv_t<std::remove_reference_t<decltype(std::as_const(r_list)[0])>>;
@@ -156,7 +146,6 @@ public:
 		}
 	}
 
-	// Saves p_fields(SnapshotFields &) of p_self, a const object: only read.
 	template <typename T>
 	static Dictionary save(const T *p_self, void (T::*p_fields)(SnapshotFields &)) {
 		SnapshotFields f(Dictionary(), true);
@@ -164,7 +153,6 @@ public:
 		return f.dict;
 	}
 
-	// Loads p_fields from p_state[p_key]; false when it is absent or empty.
 	template <typename T>
 	static bool load(T *p_self, void (T::*p_fields)(SnapshotFields &), const Dictionary &p_state, const char *p_key) {
 		const Dictionary d = p_state.get(p_key, Dictionary());

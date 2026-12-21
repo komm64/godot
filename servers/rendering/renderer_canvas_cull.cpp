@@ -2020,7 +2020,6 @@ void RendererCanvasCull::canvas_item_get_instance_shader_parameter_list(RID p_it
 	item->instance_uniforms.get_property_list(*p_parameters);
 }
 
-// komm64: see RendererSceneCull::instance_snapshot_set_notifier_visible.
 void RendererCanvasCull::canvas_item_snapshot_set_notifier_visible(RID p_item) {
 	Item *canvas_item = canvas_item_owner.get_or_null(p_item);
 	ERR_FAIL_NULL(canvas_item);

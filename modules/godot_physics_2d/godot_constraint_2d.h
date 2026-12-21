@@ -67,8 +67,7 @@ public:
 	_FORCE_INLINE_ void disable_collisions_between_bodies(const bool p_disabled) { disabled_collisions_between_bodies = p_disabled; }
 	_FORCE_INLINE_ bool is_disabled_collisions_between_bodies() const { return disabled_collisions_between_bodies; }
 
-	// The order and the shape of one end, then of the other. Objects keep their constraints sorted by this, so that
-	// the order they are solved in does not depend on how the broadphase came to find them.
+	// Deterministic (order, shape) pair key so constraint solve order is independent of broadphase discovery.
 	virtual Vector4i get_key() const = 0;
 
 	virtual bool setup(real_t p_step) = 0;

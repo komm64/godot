@@ -189,7 +189,7 @@ void MovieWriter::set_extensions_hint() {
 }
 
 void MovieWriter::add_frame(const int32_t *p_frame_audio) {
-	// komm64: frames the movie holds (frozen frames are not written, see Main::iteration).
+	// Exclude frozen frames that were not written (see Main::iteration).
 	const uint64_t movie_frames = frames_written;
 	const int movie_time_seconds = movie_frames / fps;
 	const int frame_remainder = movie_frames % fps;
@@ -249,7 +249,6 @@ void MovieWriter::add_frame(const int32_t *p_frame_audio) {
 	gpu_time += RenderingServer::get_singleton()->viewport_get_measured_render_time_gpu(main_vp_rid);
 
 	if (p_frame_audio) {
-		// The frame's own mix (mix_rate / fps samples; begin() warns when that is not whole).
 		memcpy(audio_mix_buffer.ptr(), p_frame_audio, audio_mix_buffer.size() * sizeof(int32_t));
 	} else {
 		AudioDriverDummy::get_dummy_singleton()->mix_audio(mix_rate / fps, audio_mix_buffer.ptr());
@@ -278,7 +277,6 @@ void MovieWriter::end() {
 	}
 	print_line(vformat("Done recording movie at path: %s", movie_path));
 
-	// komm64: frames the movie holds (frozen frames are not written, see Main::iteration).
 	const uint64_t movie_frames = frames_written;
 	const int movie_time_seconds = movie_frames / fps;
 	const int frame_remainder = movie_frames % fps;

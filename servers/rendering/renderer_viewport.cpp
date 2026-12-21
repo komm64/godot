@@ -1139,9 +1139,7 @@ void RendererViewport::viewport_set_active(RID p_viewport, bool p_active) {
 	sorted_active_viewports_dirty = true;
 }
 
-// komm64: the active viewports in the order they became active. Viewports
-// that share a parent are drawn in this order: one that samples another's
-// texture sees this frame's drawing only if the other comes first.
+// Active viewports in activation order, which determines draw order among siblings.
 TypedArray<RID> RendererViewport::viewport_snapshot_get_active_order() const {
 	TypedArray<RID> out;
 	for (const Viewport *viewport : active_viewports) {
@@ -1228,8 +1226,7 @@ RSE::ViewportUpdateMode RendererViewport::viewport_get_update_mode(RID p_viewpor
 	return viewport->update_mode;
 }
 
-// komm64: the clear mode as the server holds it now. A CLEAR_ONLY_NEXT_FRAME
-// viewport goes to CLEAR_NEVER once it has cleared.
+// Current clear mode (CLEAR_ONLY_NEXT_FRAME transitions to CLEAR_NEVER after clearing).
 RSE::ViewportClearMode RendererViewport::viewport_snapshot_get_clear_mode(RID p_viewport) const {
 	const Viewport *viewport = viewport_owner.get_or_null(p_viewport);
 	ERR_FAIL_NULL_V(viewport, RSE::VIEWPORT_CLEAR_ALWAYS);

@@ -76,8 +76,7 @@ class JoltSpace3D {
 	JoltPhysicsDirectSpaceState3D *direct_state = nullptr;
 	JoltArea3D *default_area = nullptr;
 
-	// While a snapshot is set: the object being put back, and the id its body
-	// gets each time it is made (it may be made again while it is put back).
+	// During snapshot restore, forces this object's recreated body to reuse snapshot_body_id.
 	const JoltObject3D *snapshot_object = nullptr;
 	JPH::BodyID snapshot_body_id;
 

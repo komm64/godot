@@ -657,7 +657,6 @@ PackedStringArray RigidBody2D::get_configuration_warnings() const {
 	return warnings;
 }
 
-// komm64: what is being touched, as told by the signals so far (see Area2D).
 Dictionary RigidBody2D::snapshot_get_state() const {
 	Dictionary out;
 	if (!contact_monitor) {

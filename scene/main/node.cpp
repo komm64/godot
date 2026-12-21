@@ -1442,8 +1442,7 @@ void Node::set_name(const StringName &p_name) {
 	_set_name(p_name, false);
 }
 
-// The name as it was, also one the engine gave (with '@', from add_child() of a
-// node whose name was taken), so a snapshot comes back at the same paths.
+// Sets name while allowing engine-generated '@' names so snapshots keep exact paths.
 void Node::snapshot_set_name(const StringName &p_name) {
 	_set_name(p_name, true);
 }
@@ -1510,18 +1509,14 @@ void Node::init_node_hrcr() {
 	node_hrcr_count.init(1);
 }
 
-// komm64: when this node last entered the tree, counted over all nodes. The
-// engine keeps some orders by it (viewports are drawn in the order they
-// became active); a savestate system makes the saved nodes in this order.
+// Monotonic tree-entry counter used by snapshots to recreate nodes in activation order.
 uint64_t Node::entered_count = 0;
 
 int64_t Node::snapshot_get_entered() const {
 	return int64_t(data.entered);
 }
 
-// komm64: the counter behind engine-made names ("@Label@27"). A save holds it
-// and a load sets it back, so the nodes made after a load get the names they
-// got after the save.
+// Auto-name counter ("@Label@27") saved/restored so post-load nodes get identical names.
 int64_t Node::snapshot_get_name_counter() {
 	return node_hrcr_count.get();
 }
@@ -1582,8 +1577,7 @@ void Node::_validate_child_name(Node *p_child, bool p_force_human_readable) {
 			unique = !existing || *existing == p_child;
 		}
 
-		// komm64: a counter set back by snapshot_set_name_counter() may give a
-		// name a sibling already has; the next number is taken then.
+		// Loop because a restored name counter may collide with an existing sibling.
 		while (!unique) {
 			ERR_FAIL_COND(!node_hrcr_count.ref());
 			// Optimized version of the code below:

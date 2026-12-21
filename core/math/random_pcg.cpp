@@ -35,8 +35,7 @@
 #include "core/templates/vector.h"
 
 namespace {
-// komm64: --random-seed (see random_pcg.h). Its own increment keeps the
-// stream apart from a generator seeded with the same number.
+// Distinct PCG increment keeps the --random-seed stream separate from seeded generators.
 constexpr uint64_t FIXED_SEED_STREAM_INC = 0x9e3779b97f4a7c15ULL;
 bool fixed_seed_set = false;
 pcg32_random_t fixed_seed_stream = {};

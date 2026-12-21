@@ -395,9 +395,7 @@ void PhysicalBoneSimulator3D::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("physical_bones_remove_collision_exception", "exception"), &PhysicalBoneSimulator3D::physical_bones_remove_collision_exception);
 }
 
-// komm64: whether the bones are being simulated, and the pose of each bone it
-// poses the skeleton with (a bone's body sets it when it moves, so one asleep
-// keeps it); each bone keeps its own part.
+// Saves simulating flag and cached bone poses (sleeping bodies do not update them).
 Dictionary PhysicalBoneSimulator3D::snapshot_get_state() const {
 	Dictionary state = SkeletonModifier3D::snapshot_get_state();
 	Dictionary sim;

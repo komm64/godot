@@ -3338,8 +3338,7 @@ Error TextureStorage::render_target_write_image(RID p_render_target, const Ref<I
 		}
 	}
 	if (rt->color_internal_format == GL_RGB10_A2) {
-		// komm64: 10 bits per color, written as they were read
-		// (render_target_read_image), not through 8 bits.
+		// Preserve 10-bit RGB10_A2 precision instead of rounding through 8-bit.
 		if (image->get_format() != Image::FORMAT_RGBAF) {
 			if (image == p_image) {
 				image = image->duplicate();
@@ -3403,8 +3402,7 @@ Ref<Image> TextureStorage::render_target_read_image(RID p_render_target) {
 	if (rt->color_internal_format != GL_RGB10_A2 || rt->size.width <= 0 || rt->size.height <= 0 || rt->color == 0 || rt->direct_to_screen || rt->overridden.color.is_valid() || rt->view_count != 1) {
 		return texture_2d_get(rt->texture);
 	}
-	// komm64: all 10 bits of each color; through texture_2d_get() they
-	// would be rounded to the 8 of its image.
+	// Read 10-bit channels directly; texture_2d_get() would round to 8-bit.
 	const int count = rt->size.width * rt->size.height;
 	Vector<uint32_t> packed;
 	packed.resize(count);

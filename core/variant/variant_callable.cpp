@@ -57,7 +57,7 @@ CallableCustom::CompareLessFunc VariantCallable::get_compare_less_func() const {
 }
 
 bool VariantCallable::snapshot_get(const Callable &p_callable, Variant &r_variant, StringName &r_method) {
-	// Through bound arguments to the callable they are bound to.
+	// Unwrap bound arguments to reach the underlying callable.
 	const Callable *base = p_callable.get_base_comparator();
 	const CallableCustom *custom = base->is_custom() ? base->get_custom() : nullptr;
 	if (custom == nullptr || custom->get_compare_equal_func() != compare_equal) {

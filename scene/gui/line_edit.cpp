@@ -2065,8 +2065,7 @@ void LineEdit::set_caret_blink_interval(const float p_interval) {
 	caret_blink_interval = p_interval;
 }
 
-// komm64: where the caret is in its blink. Focus coming back with a load starts
-// it over; set back after that, it blinks on from where it was.
+// Restores caret blink phase after focus resets it on load.
 Dictionary LineEdit::snapshot_get_state() const {
 	Dictionary state;
 	state["draw_caret"] = draw_caret;

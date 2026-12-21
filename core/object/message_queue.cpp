@@ -307,9 +307,7 @@ Error CallQueue::flush() {
 	return OK;
 }
 
-// komm64: the calls still to run, in order, each [callable, arguments]. A
-// queued notification is a call of `notification`, a queued set one of `set`.
-// Calls whose object is gone, which would not run, are left out.
+// Returns pending calls as [callable, args], encoding notifications/sets as calls and skipping freed objects.
 Array CallQueue::snapshot_get_calls() const {
 	CallQueue *self = const_cast<CallQueue *>(this);
 	Array out;
@@ -352,8 +350,6 @@ Array CallQueue::snapshot_get_calls() const {
 	return out;
 }
 
-// komm64: replaces the calls still to run with `p_calls`, as
-// snapshot_get_calls() returns them. A running flush goes on with them.
 void CallQueue::snapshot_set_calls(const Array &p_calls) {
 	mutex.lock();
 	if (!pages.is_empty()) {

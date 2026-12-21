@@ -217,8 +217,7 @@ class PhysicsServer2D : public Object {
 
 	static PhysicsServer2D *singleton;
 
-	// Objects made through the bound methods, so by a script and not by a node, in creation order.
-	// Each one maps to the bound method that makes another of its kind.
+	// Script-created RIDs in creation order, mapped to their creator method name.
 	mutable Mutex script_objects_mutex;
 	HashMap<RID, StringName> script_objects;
 
@@ -626,16 +625,12 @@ public:
 
 	/* SNAPSHOT */
 
-	// RID -> name of the method that creates it, oldest first.
 	Dictionary snapshot_get_script_objects() const;
-	// Everything the object holds between two steps. Empty if the server cannot tell or the RID is not alive.
 	virtual Dictionary snapshot_get_object(RID p_rid) { return Dictionary(); }
-	// Gives a newly created object what snapshot_get_object() returned.
 	virtual void snapshot_set_object(RID p_rid, const Dictionary &p_state) {}
 
-	// What a space holds between two steps, with the IDs of the instances in it apart, as they are others after a load.
+	// Space snapshot; owner instance IDs are returned separately because they change across loads.
 	virtual Dictionary space_snapshot_get_state(RID p_space) { return Dictionary(); }
-	// False if the space does not hold the same objects.
 	virtual bool space_snapshot_set_state(RID p_space, const PackedInt64Array &p_owners, const PackedByteArray &p_state) { return false; }
 #ifndef DISABLE_DEPRECATED
 	[[deprecated("Use `free_rid()` instead.")]] void free(RID p_rid) {

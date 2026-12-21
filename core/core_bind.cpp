@@ -2002,14 +2002,7 @@ void Engine::drop_pending_ticks() {
 	::Engine::get_singleton()->drop_pending_ticks();
 }
 
-// komm64: every valid RID reachable from p_roots, as {RID: true}. Walks
-// Arrays, Dictionaries and the saved properties (storage and script
-// variables) of Nodes, Resources and scripted objects, plus RID properties of
-// any usage (Texture2DRD's texture_rd_rid). Objects in p_skip are not entered.
-// Image and ImageTexture are not entered: reading ImageTexture's image would
-// fetch it from the GPU, and neither holds a RID as a property.
-// A value a save can store as it is: no object, callable, signal or RID inside,
-// and no dictionary with a "__ref" key, which a save uses for its references.
+// Plain values need no reference encoding ("__ref" is reserved for snapshot references).
 static bool _snapshot_is_plain(const Variant &p_value, int p_depth) {
 	switch (p_value.get_type()) {
 		case Variant::OBJECT:
@@ -2046,7 +2039,6 @@ static bool _snapshot_is_plain(const Variant &p_value, int p_depth) {
 	}
 }
 
-// komm64: [value, method] of a callable on a value's own method, else [].
 Array Engine::snapshot_get_callable_value(const Callable &p_callable) const {
 	Variant value;
 	StringName method;
@@ -2058,7 +2050,6 @@ Array Engine::snapshot_get_callable_value(const Callable &p_callable) const {
 	return out;
 }
 
-// komm64: the main thread's deferred calls still to run.
 Array Engine::snapshot_get_deferred_calls() const {
 	return MessageQueue::get_main_singleton()->snapshot_get_calls();
 }
@@ -2078,7 +2069,6 @@ void Engine::snapshot_set_random_state(int64_t p_state) {
 	Math::set_random_state((uint64_t)p_state);
 }
 
-// komm64: the --random-seed stream that randomize() draws seeds from.
 int64_t Engine::snapshot_get_seed_stream_state() const {
 	return (int64_t)RandomPCG::get_fixed_seed_stream_state();
 }
@@ -2095,7 +2085,6 @@ void Engine::snapshot_set_seed_stream_state(int64_t p_state) {
 	RandomPCG::set_fixed_seed_stream_state((uint64_t)p_state);
 }
 
-// komm64: the clocks as scripts see them: ticks and frame counters.
 Dictionary Engine::snapshot_get_clock() const {
 	Dictionary out;
 	out["ticks_usec"] = int64_t(::Time::get_singleton()->_script_get_ticks_usec());
@@ -2121,8 +2110,6 @@ Dictionary Engine::snapshot_get_clock() const {
 	return out;
 }
 
-// Makes the clocks scripts see read `p_clock` now (as snapshot_get_clock()
-// returned it) and go on from there.
 void Engine::snapshot_set_clock(const Dictionary &p_clock) {
 	if (p_clock.has("ticks_usec")) {
 		::Time::get_singleton()->snapshot_set_script_ticks_usec(int64_t(p_clock["ticks_usec"]));
@@ -2136,7 +2123,6 @@ void Engine::snapshot_set_clock(const Dictionary &p_clock) {
 	if (p_clock.has("frames_drawn")) {
 		snapshot_drawn_offset = int64_t(p_clock["frames_drawn"]) - int64_t(::Engine::get_singleton()->get_script_frames_drawn());
 	}
-	// Where the next physics tick falls between frames: as at the save.
 	const Dictionary phase = p_clock.get("physics_phase", Dictionary());
 	if (!phase.is_empty() && ::Engine::get_singleton()->snapshot_set_timer != nullptr) {
 		::Engine::SnapshotTimer timer;
@@ -2157,14 +2143,11 @@ Array Engine::snapshot_split_plain(const Dictionary &p_values) const {
 	Array others;
 	for (const KeyValue<Variant, Variant> &kv : p_values) {
 		const Variant::Type t = kv.value.get_type();
-		// Arrays and Dictionaries are shared by reference, so a save encodes
-		// them one by one to keep who shares which.
+		// Arrays and Dictionaries are reference-shared, so snapshots encode them individually.
 		if (t == Variant::ARRAY || t == Variant::DICTIONARY || !_snapshot_is_plain(kv.value, 0)) {
 			others.push_back(kv.key);
 		}
-		// Packed arrays are shared by reference too: the save gets its own
-		// (copy on write, so nothing is copied unless the game writes to it),
-		// and what the game writes into one after the capture stays out.
+		// Duplicate packed arrays (COW) so later game writes do not mutate the snapshot.
 		values[kv.key] = (t >= Variant::PACKED_BYTE_ARRAY && t <= Variant::PACKED_VECTOR4_ARRAY) ? kv.value.duplicate() : kv.value;
 	}
 	Array out;
@@ -2173,8 +2156,7 @@ Array Engine::snapshot_split_plain(const Dictionary &p_values) const {
 	return out;
 }
 
-// komm64: identifies an Array or Dictionary itself, not its contents: the
-// same for every variable that shares it, while it lives. 0 for other values.
+// Identity of an Array or Dictionary instance (0 for other types).
 int64_t Engine::snapshot_get_container_id(const Variant &p_value) const {
 	switch (p_value.get_type()) {
 		case Variant::ARRAY:
@@ -2186,8 +2168,6 @@ int64_t Engine::snapshot_get_container_id(const Variant &p_value) const {
 	}
 }
 
-// komm64: the instance ids of every live object that has a script. For
-// finding out which objects of a game outlive what should have let go of them.
 PackedInt64Array Engine::snapshot_get_scripted_objects() const {
 	PackedInt64Array ids;
 	ObjectDB::debug_objects([](Object *p_obj, void *p_ids) {
@@ -2198,8 +2178,6 @@ PackedInt64Array Engine::snapshot_get_scripted_objects() const {
 	return ids;
 }
 
-// An Array or Dictionary that holds only plain values and no Arrays or
-// Dictionaries: a save copies it whole.
 bool Engine::snapshot_is_plain_leaf(const Variant &p_value) const {
 	const auto leaf = [](const Variant &v) {
 		const Variant::Type t = v.get_type();
@@ -2229,8 +2207,6 @@ bool Engine::snapshot_is_plain_leaf(const Variant &p_value) const {
 	}
 }
 
-// What the script languages say a Callable or an object holds where its
-// properties do not show it (see ScriptLanguage::snapshot_get_held()).
 static void _snapshot_push_held(const Variant &p_value, LocalVector<Variant> &r_stack) {
 	Vector<Variant> held;
 	for (int i = 0; i < ScriptServer::get_language_count(); i++) {
@@ -2244,8 +2220,7 @@ static void _snapshot_push_held(const Variant &p_value, LocalVector<Variant> &r_
 Dictionary Engine::snapshot_collect_rids(const Array &p_roots, const Array &p_skip) const {
 	Dictionary out;
 	HashSet<ObjectID> seen;
-	// Arrays and Dictionaries are walked once: they may be shared, and a
-	// lambda's captures can close a cycle through them.
+	// Track visited containers to break cycles through lambda captures.
 	HashSet<const void *> containers_seen;
 	for (const Variant &v : p_skip) {
 		Object *obj = v.get_validated_object();
@@ -2290,8 +2265,6 @@ Dictionary Engine::snapshot_collect_rids(const Array &p_roots, const Array &p_sk
 				}
 			} break;
 			case Variant::CALLABLE: {
-				// Its object, what is bound to it, and what a script's lambda
-				// captured.
 				const Callable c = v;
 				if (c.is_custom()) {
 					if (CallableCustomBind *b = dynamic_cast<CallableCustomBind *>(c.get_custom())) {
@@ -2318,14 +2291,14 @@ Dictionary Engine::snapshot_collect_rids(const Array &p_roots, const Array &p_sk
 					break;
 				}
 				seen.insert(obj->get_instance_id());
+				// Skip ImageTexture to avoid GPU readback; neither holds RID properties.
 				if (obj->is_class("Image") || obj->is_class("ImageTexture")) {
 					break;
 				}
 				if (!(obj->is_class("Node") || obj->is_class("Resource") || !obj->get_script().is_null())) {
 					break;
 				}
-				// The calls it has suspended in an await (a script's own: its
-				// static functions'). Its script holds its static variables.
+				// Walk suspended awaits and script-held references.
 				_snapshot_push_held(v, stack);
 				List<PropertyInfo> plist;
 				obj->get_property_list(&plist);

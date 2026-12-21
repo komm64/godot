@@ -407,8 +407,7 @@ void Time::snapshot_set_script_ticks_usec(int64_t p_ticks_usec) {
 	const Engine *engine = Engine::get_singleton();
 	const int64_t fps = engine->snapshot_virtual_clock_fps;
 	if (fps > 0) {
-		// The frame count the ticks were read at (rounded, so a save made on
-		// the virtual clock gives back its exact frame count).
+		// Round to nearest frame so virtual-clock snapshots restore the exact frame count.
 		const int64_t frames = (p_ticks_usec * fps + 500000) / 1000000;
 		snapshot_ticks_offset_frames = frames - int64_t(engine->get_script_process_frames());
 	} else {

@@ -1099,8 +1099,7 @@ void GDScript::_bind_methods() {
 	ClassDB::bind_static_method("GDScript", D_METHOD("snapshot_set_suspended", "suspended", "allowed_dir"), &GDScript::snapshot_set_suspended, DEFVAL(String()));
 }
 
-// The functions whose lambdas a script's lambdas are named under: the implicit
-// initializers and the member functions, as hot reload matches them.
+// Functions that can own lambdas, matching hot-reload ordering.
 Vector<GDScriptFunction *> GDScript::_snapshot_lambda_roots() const {
 	Vector<GDScriptFunction *> out;
 	GDScriptFunction *const specials[] = { implicit_initializer, implicit_ready, static_initializer };
@@ -1126,9 +1125,6 @@ bool GDScript::_snapshot_find_lambda(const GDScriptFunction *p_func, const GDScr
 	return false;
 }
 
-// Where a function is written: root script path, inner class names, the
-// function at the class level and, for a lambda, the index of each nested
-// lambda (empty for the function itself). {} if it cannot be named.
 Dictionary GDScript::_snapshot_locate(GDScriptFunction *p_func) {
 	GDScript *script = p_func != nullptr ? p_func->get_script() : nullptr;
 	if (script == nullptr) {
@@ -1173,12 +1169,8 @@ void GDScript::_snapshot_collect_lambdas(const GDScriptFunction *p_func, Vector<
 	}
 }
 
-// The function _snapshot_locate() named, or null when the script no longer
-// has one there. A lambda is found by its code where the script changed since
-// (a lambda added before it moves its index): the one at its index if the
-// code is the same, else the only one in its function with that code. With
-// p_allow_edited, one whose code was edited (the function has as many lambdas
-// as before) is taken at its index.
+// Resolves a function from _snapshot_locate(); falls back to code hash if lambda indices shifted,
+// or to the saved index under p_allow_edited when the lambda count is unchanged.
 GDScriptFunction *GDScript::_snapshot_resolve(const Dictionary &p_info, bool p_allow_edited) {
 	const String path = p_info.get("script", String());
 	Ref<GDScript> root;
@@ -1243,10 +1235,8 @@ GDScriptFunction *GDScript::_snapshot_resolve(const Dictionary &p_info, bool p_a
 	return nullptr;
 }
 
-// Identifies the compiled code: a suspended call is only resumed in the code
-// it stopped in. Its constants and the names it uses are part of it (two
-// lambdas can differ only there); an object constant counts by its path, as
-// its address differs from run to run.
+// Hashes compiled code, constants, and global names to match suspended calls across runs;
+// resource constants are hashed by path because addresses vary between runs.
 int64_t GDScript::_snapshot_code_hash(const GDScriptFunction *p_func) {
 	uint32_t h = hash_murmur3_one_32(p_func->_stack_size);
 	h = hash_murmur3_one_32(p_func->_instruction_args_size, h);
@@ -1274,10 +1264,7 @@ int64_t GDScript::_snapshot_code_hash(const GDScriptFunction *p_func) {
 	return h;
 }
 
-// Where a lambda is written (as _snapshot_locate()) and what it captured, or
-// {} for anything but a GDScript lambda. snapshot_make_lambda() makes it again.
-// A lambda wrapped by bind()/unbind() is described too: "wraps" lists the
-// wrappers from the innermost out, each {"bind": Array} or {"unbind": int}.
+// Describes a GDScript lambda and its captures; "wraps" lists bind/unbind wrappers innermost-first.
 Dictionary GDScript::snapshot_get_lambda(const Callable &p_callable) {
 	Callable inner = p_callable;
 	Array wraps;
@@ -1327,9 +1314,6 @@ Dictionary GDScript::snapshot_get_lambda(const Callable &p_callable) {
 	return out;
 }
 
-// The scripts GDScriptCache keeps alive whether or not anything else holds
-// them (every loaded file script, and every script or inner class with static
-// variables), by fully qualified name.
 Dictionary GDScript::snapshot_get_held_scripts() {
 	Dictionary out;
 	if (GDScriptCache::singleton == nullptr) {
@@ -1348,11 +1332,8 @@ Dictionary GDScript::snapshot_get_held_scripts() {
 	return out;
 }
 
-// Lets go of a script, with its inner classes, as if it had never been
-// loaded: loading its path again compiles it anew, and it is freed with its
-// static variables. Only for a script nothing in use holds: its functions,
-// constants and static variables are cleared, which also breaks the
-// references a script with static functions or _static_init() has to itself.
+// Evicts an unused script and its inner classes from caches so reloading recompiles it.
+// clear() also breaks self-references from static functions or _static_init().
 void GDScript::snapshot_release_script(const Ref<GDScript> &p_script) {
 	ERR_FAIL_COND(p_script.is_null());
 	if (GDScriptCache::singleton == nullptr) {
@@ -1389,11 +1370,6 @@ void GDScript::snapshot_release_script(const Ref<GDScript> &p_script) {
 		GDScriptCache::remove_script(path);
 	}
 }
-
-// The lambda snapshot_get_lambda() described, with its captures and self, or
-// an invalid Callable when the script no longer has a lambda there that takes
-// as many captures.
-
 
 Callable GDScript::snapshot_make_lambda(const Dictionary &p_info) {
 	Callable c = _snapshot_make_bare_lambda(p_info);
@@ -1440,11 +1416,7 @@ Callable GDScript::_snapshot_make_bare_lambda(const Dictionary &p_info) {
 	return Callable(memnew(GDScriptLambdaSelfCallable(self, func, captures)));
 }
 
-// The calls of `owner` (an object, or a GDScript for its static functions)
-// suspended in an await: where each one stopped (the function as
-// _snapshot_locate() names it, its code hash, ip, line, defarg), its stack,
-// the signal it waits for, the state object itself, and the state whose
-// "completed" it emits when it ends (null for its own).
+// Returns suspended await states for an object (or a GDScript's static functions).
 TypedArray<Dictionary> GDScript::snapshot_get_awaits(Object *p_owner) {
 	TypedArray<Dictionary> out;
 	ERR_FAIL_NULL_V(p_owner, out);
@@ -1497,12 +1469,8 @@ TypedArray<Dictionary> GDScript::snapshot_get_awaits(Object *p_owner) {
 	return out;
 }
 
-// A suspended call as snapshot_get_awaits() described it, run by "owner"
-// (null for a static function or a lambda without self), with an empty stack
-// (snapshot_set_await_stack() fills it) and not yet waiting for anything:
-// connect the awaited signal to its "_signal_callback", bound to the state,
-// one-shot. Null when the code changed since, or the owner does not run that
-// script.
+// Restores a suspended await with an empty stack; caller fills it via snapshot_set_await_stack()
+// and connects the awaited signal one-shot to "_signal_callback" bound to the state.
 Variant GDScript::snapshot_make_await(const Dictionary &p_info) {
 	GDScriptFunction *func = _snapshot_resolve(p_info);
 	if (func == nullptr || (int64_t)p_info.get("hash", 0) != _snapshot_code_hash(func)) {
@@ -1558,8 +1526,6 @@ Variant GDScript::snapshot_make_await(const Dictionary &p_info) {
 	return gdfs;
 }
 
-// Puts the saved stack into a state snapshot_make_await() made. False if the
-// size does not match.
 bool GDScript::snapshot_set_await_stack(Object *p_state, const Array &p_stack) {
 	GDScriptFunctionState *st = Object::cast_to<GDScriptFunctionState>(p_state);
 	ERR_FAIL_NULL_V(st, false);
@@ -1576,27 +1542,18 @@ bool GDScript::snapshot_set_await_stack(Object *p_state, const Array &p_stack) {
 bool GDScript::snapshot_suspended = false;
 String GDScript::snapshot_allowed_dir;
 
-// komm64: while suspended, no GDScript code runs except that of scripts whose
-// path begins with `p_allowed_dir` (a savestate system's own): calls to other
-// scripts' functions, lambdas, notifications and signal handlers return the
-// default value without running, setters and getters write and read the member
-// directly, and a new instance gets its members' type defaults without running
-// their initializers or _init(). Static initializers of scripts loaded meanwhile
-// still run, as on any first load, and functions waiting in an await go on
-// when their signal comes. A savestate system builds a saved world this way
-// without the game's code reacting to it.
+// Blocks GDScript execution outside p_allowed_dir so a savestate can rebuild the world without
+// game code reacting (calls return defaults, setters/getters access members directly, new instances
+// skip initializers/_init). Static initializers on load and resuming awaits still run.
 void GDScript::snapshot_set_suspended(bool p_suspended, const String &p_allowed_dir) {
 	snapshot_suspended = p_suspended;
 	snapshot_allowed_dir = p_suspended ? p_allowed_dir : String();
 }
 
-// Drops the calls suspended in an await that run on no object (static
-// functions, lambdas without self) in every script except those whose file is
-// in `keep`, so none resumes on a loaded game.
+// Cancels static and self-less awaits outside p_keep so they cannot resume after loading.
 void GDScript::snapshot_cancel_static_awaits(const PackedStringArray &p_keep) {
 	MutexLock lock(GDScriptLanguage::get_singleton()->mutex);
-	// Held while dropping them: a dropped stack may hold the last reference
-	// to another dropped call.
+	// Keep references alive while clearing: a stack may hold the last ref to another state.
 	Vector<Ref<GDScriptFunctionState>> dropped;
 	for (SelfList<GDScript> *E = GDScriptLanguage::get_singleton()->script_list.first(); E; E = E->next()) {
 		GDScript *s = E->self();
@@ -1616,9 +1573,7 @@ void GDScript::snapshot_cancel_static_awaits(const PackedStringArray &p_keep) {
 	}
 }
 
-// A state that only emits "completed": stands for the first call of a chain
-// that has already resumed, so the callers waiting for it resume when the
-// restored rest of the chain ends.
+// Placeholder state that only emits "completed" for an already-resumed await chain head.
 Variant GDScript::snapshot_make_await_token() {
 	Ref<GDScriptFunctionState> gdfs;
 	gdfs.instantiate();
@@ -3284,9 +3239,6 @@ bool GDScriptLanguage::handles_global_class_type(const String &p_type) const {
 	return p_type == "GDScript";
 }
 
-// komm64: a lambda's captures and self, the stacks of the calls an object (or
-// a GDScript, for its static functions) has suspended in an await, and the
-// scripts a GDScript uses.
 void GDScriptLanguage::snapshot_get_held(const Variant &p_value, Vector<Variant> &r_held) const {
 	if (p_value.get_type() == Variant::CALLABLE) {
 		const Callable c = p_value;
@@ -3303,9 +3255,7 @@ void GDScriptLanguage::snapshot_get_held(const Variant &p_value, Vector<Variant>
 		return;
 	}
 	if (const GDScript *script = Object::cast_to<GDScript>(obj)) {
-		// Its base, inner classes and the scripts in its constants, whose
-		// static variables a game uses through it. Other constants (preloaded
-		// scenes, textures) are files, not state.
+		// Only script constants hold static-variable state; other preloaded constants are files.
 		if (script->base.is_valid()) {
 			r_held.push_back(script->base);
 		}

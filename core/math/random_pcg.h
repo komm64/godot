@@ -73,10 +73,7 @@ public:
 
 	void randomize();
 
-	// komm64: --random-seed. Once set, randomize() takes each seed from one
-	// deterministic stream instead of the clock, so a launch with the same
-	// seed sees the same random numbers (the global ones, every
-	// RandomNumberGenerator, and the game's own randomize() calls).
+	// When set (--random-seed), randomize() draws seeds from a deterministic stream instead of the clock.
 	static void set_fixed_seed(uint64_t p_seed);
 	static bool has_fixed_seed();
 	static uint64_t get_fixed_seed_stream_state();

@@ -226,12 +226,8 @@ GDScriptFunction *GDScriptByteCodeGenerator::write_end() {
 		function->_code_ptr = &function->code.write[0];
 		function->_code_size = opcodes.size();
 
-		// komm64: identifies the code for resuming a suspended call after a
-		// load. Line numbers are left out and member variables count by name,
-		// so an update that moves lines above the function or adds a member
-		// before the ones it uses does not make a saved call stop (neither is
-		// in its stack). Where line opcodes are stays in, as the positions a
-		// call resumes at depend on it.
+		// Hash bytecode for await resume: omit line numbers and hash members by name so unrelated edits
+		// do not invalidate saves, but keep line-opcode positions since resume IPs depend on them.
 		HashMap<int, StringName> member_names;
 		if (!member_operands.is_empty() && function->_script != nullptr) {
 			for (const KeyValue<StringName, GDScript::MemberInfo> &E : function->_script->member_indices) {

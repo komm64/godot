@@ -127,8 +127,7 @@ private:
 	bool legacy_just_pressed_behavior = false;
 	bool disable_input = false;
 	bool ignore_joypad_on_unfocused_application = false;
-	// komm64: while on, events from the devices (keyboard, mouse, touch,
-	// joypads) are dropped; those a script (or other bound code) parses pass.
+	// Drop device input events while still allowing script-injected events.
 	bool ignore_device_input = false;
 	int script_event_depth = 0;
 	void _parse_input_event_bind(const Ref<InputEvent> &p_event);
