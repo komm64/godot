@@ -77,8 +77,14 @@ public:
 class AudioStreamPlayback : public RefCounted {
 	GDCLASS(AudioStreamPlayback, RefCounted);
 
+	friend class AudioStream; // komm64
+	friend class AudioStreamRandomizer; // komm64
+	Ref<AudioStream> snapshot_stream; // komm64: The stream that made this playback.
+
 protected:
 	static void _bind_methods();
+	static PackedVector2Array _snapshot_pack_frames(const AudioFrame *p_frames, int p_count); // komm64
+	static void _snapshot_unpack_frames(const PackedVector2Array &p_from, AudioFrame *r_frames, int p_count); // komm64
 	PackedVector2Array _mix_audio_bind(float p_rate_scale, int p_frames);
 	GDVIRTUAL1_REQUIRED(_start, double)
 	GDVIRTUAL0_REQUIRED(_stop)
@@ -120,6 +126,11 @@ public:
 	void start_playback(double p_from_pos = 0.0);
 	void stop_playback();
 	void seek_playback(double p_time);
+
+	// komm64: The whole playback state for savestates; setting it replaces everything the playback was doing.
+	Ref<AudioStream> snapshot_get_stream() const;
+	virtual Dictionary snapshot_get_state() const;
+	virtual Error snapshot_set_state(const Dictionary &p_state);
 };
 
 class AudioStreamPlaybackResampled : public AudioStreamPlayback {
@@ -151,9 +162,8 @@ protected:
 public:
 	virtual int mix(AudioFrame *p_buffer, float p_rate_scale, int p_frames) override;
 
-	// Gets the stream start time and mix offset of the read-ahead buffer; false if non-contiguous.
-	bool snapshot_get_buffer(double &r_start, uint64_t &r_mix_offset);
-	void snapshot_set_buffer(double p_start, uint64_t p_mix_offset); // komm64
+	virtual Dictionary snapshot_get_state() const override; // komm64
+	virtual Error snapshot_set_state(const Dictionary &p_state) override; // komm64
 
 	AudioStreamPlaybackResampled() { mix_offset = 0; }
 };
@@ -186,6 +196,8 @@ protected:
 
 public:
 	virtual Ref<AudioStreamPlayback> instantiate_playback();
+	Ref<AudioStreamPlayback> instantiate_tracked_playback(); // komm64: instantiate_playback() that notes this stream in the playback.
+	virtual Ref<AudioStreamPlayback> snapshot_instantiate_playback(); // komm64: A playback for snapshot_set_state().
 	virtual String get_stream_name() const;
 
 	virtual double get_bpm() const;
@@ -341,6 +353,9 @@ public:
 	PlaybackMode get_playback_mode() const;
 
 	virtual Ref<AudioStreamPlayback> instantiate_playback() override;
+	virtual Ref<AudioStreamPlayback> snapshot_instantiate_playback() override; // komm64: Picks no stream.
+	Dictionary snapshot_get_state() const; // komm64
+	Error snapshot_set_state(const Dictionary &p_state); // komm64
 	virtual String get_stream_name() const override;
 
 	virtual double get_length() const override; //if supported, otherwise return 0
@@ -375,6 +390,9 @@ public:
 	virtual int mix(AudioFrame *p_buffer, float p_rate_scale, int p_frames) override;
 
 	virtual void tag_used_streams() override;
+
+	virtual Dictionary snapshot_get_state() const override; // komm64
+	virtual Error snapshot_set_state(const Dictionary &p_state) override; // komm64
 
 	~AudioStreamPlaybackRandomizer();
 };

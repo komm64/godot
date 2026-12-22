@@ -110,6 +110,9 @@ public:
 	virtual int get_loop_count() const override; // times it looped
 	virtual double get_playback_position() const override;
 	virtual void seek(double p_time) override;
+
+	virtual Dictionary snapshot_get_state() const override; // komm64
+	virtual Error snapshot_set_state(const Dictionary &p_state) override; // komm64
 	virtual int mix(AudioFrame *p_buffer, float p_rate_scale, int p_frames) override;
 
 	virtual void tag_used_streams() override;

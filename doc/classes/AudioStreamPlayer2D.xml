@@ -48,14 +48,15 @@
 		<method name="snapshot_get_state">
 			<return type="Dictionary" />
 			<description>
-				Returns the runtime playback state ([code]playbacks[/code], [code]stream_paused[/code], [code]finishing[/code]) for savestate systems. Stored properties such as [member stream] are not included.
+				Returns the sounds this node is playing ([code]playbacks[/code]) for savestate systems, empty if there are none. Each holds its [AudioStreamPlayback] as [code]playback[/code]; save that object's own state with [method AudioStreamPlayback.snapshot_get_state]. Stored properties such as [member stream] are not included.
+				[b]Note:[/b] Call it under [method AudioServer.lock], so that the sounds do not move on in between.
 			</description>
 		</method>
 		<method name="snapshot_set_state">
 			<return type="int" enum="Error" />
 			<param index="0" name="state" type="Dictionary" />
 			<description>
-				Restores a playback state produced by [method snapshot_get_state]: plays from the saved position, or stops.
+				Restores a state produced by [method snapshot_get_state]: plays its playbacks from where they are, or stops. The playbacks must not be playing in another node.
 			</description>
 		</method>
 		<method name="stop">

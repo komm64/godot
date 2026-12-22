@@ -185,6 +185,31 @@ AudioStreamPlaybackSynchronized::~AudioStreamPlaybackSynchronized() {
 	}
 }
 
+// komm64
+Dictionary AudioStreamPlaybackSynchronized::snapshot_get_state() const {
+	Array playbacks;
+	for (int i = 0; i < stream->stream_count; i++) {
+		playbacks.push_back(playback[i].is_valid() ? playback[i]->snapshot_get_state() : Dictionary());
+	}
+	Dictionary state;
+	state["active"] = active;
+	state["playbacks"] = playbacks;
+	return state;
+}
+
+// komm64
+Error AudioStreamPlaybackSynchronized::snapshot_set_state(const Dictionary &p_state) {
+	const Array playbacks = p_state.get("playbacks", Array());
+	ERR_FAIL_COND_V(playbacks.size() != stream->stream_count, ERR_INVALID_DATA);
+	for (int i = 0; i < stream->stream_count; i++) {
+		if (playback[i].is_valid()) {
+			playback[i]->snapshot_set_state(playbacks[i]);
+		}
+	}
+	active = p_state["active"];
+	return OK;
+}
+
 void AudioStreamPlaybackSynchronized::stop() {
 	active = false;
 	for (int i = 0; i < stream->stream_count; i++) {

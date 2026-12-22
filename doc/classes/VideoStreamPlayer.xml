@@ -43,6 +43,19 @@
 				Starts the video playback from the beginning. If the video is paused, this will not unpause the video.
 			</description>
 		</method>
+		<method name="snapshot_get_state" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns where the video is, with its picture, for savestate systems. Empty if no video stream is assigned. Stored properties such as [member stream] and [member paused] are not included.
+			</description>
+		</method>
+		<method name="snapshot_set_state">
+			<return type="int" enum="Error" />
+			<param index="0" name="state" type="Dictionary" />
+			<description>
+				Restores a state produced by [method snapshot_get_state]. The same [member stream] must be assigned. [method get_video_texture] returns the texture of the state from then on. If the [SceneTree] is paused now, the video goes on once it no longer is.
+			</description>
+		</method>
 		<method name="stop">
 			<return type="void" />
 			<description>

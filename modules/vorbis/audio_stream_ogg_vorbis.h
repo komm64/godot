@@ -98,6 +98,9 @@ public:
 	virtual double get_playback_position() const override;
 	virtual void seek(double p_time) override;
 
+	virtual Dictionary snapshot_get_state() const override; // komm64
+	virtual Error snapshot_set_state(const Dictionary &p_state) override; // komm64
+
 	virtual void tag_used_streams() override;
 
 	virtual void set_parameter(const StringName &p_name, const Variant &p_value) override;

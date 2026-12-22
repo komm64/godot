@@ -58,6 +58,8 @@ private:
 
 	HashMap<StringName, ParameterData> playback_parameters;
 
+	Ref<AudioStreamPlayback> snapshot_playback; // komm64: What play_basic() plays instead of a new playback, during snapshot_set_state().
+
 	void _set_process(bool p_enabled);
 	void _update_stream_parameters();
 

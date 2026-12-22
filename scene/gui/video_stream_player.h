@@ -109,6 +109,9 @@ public:
 	double get_stream_position() const;
 	void set_stream_position(double p_position);
 
+	Dictionary snapshot_get_state() const; // komm64
+	Error snapshot_set_state(const Dictionary &p_state); // komm64
+
 	void set_autoplay(bool p_enable);
 	bool has_autoplay() const;
 

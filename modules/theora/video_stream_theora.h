@@ -149,6 +149,9 @@ public:
 
 	virtual void set_audio_track(int p_idx) override;
 
+	virtual Dictionary snapshot_get_state() const override; // komm64
+	virtual void snapshot_set_state(const Dictionary &p_state) override; // komm64
+
 	VideoStreamPlaybackTheora();
 	~VideoStreamPlaybackTheora();
 };

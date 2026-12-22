@@ -57,6 +57,25 @@ VideoStreamPlayback::VideoStreamPlayback() {
 VideoStreamPlayback::~VideoStreamPlayback() {
 }
 
+// komm64: a kind of video that knows no better goes on from the position its
+// seek() finds.
+Dictionary VideoStreamPlayback::snapshot_get_state() const {
+	Dictionary state;
+	state["playing"] = is_playing();
+	state["position"] = get_playback_position();
+	return state;
+}
+
+void VideoStreamPlayback::snapshot_set_state(const Dictionary &p_state) {
+	if (p_state.get("playing", false)) {
+		play();
+	}
+	const double position = p_state.get("position", 0.0);
+	if (position > 0) {
+		seek(position);
+	}
+}
+
 void VideoStreamPlayback::stop() {
 	GDVIRTUAL_CALL(_stop);
 }

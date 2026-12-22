@@ -744,15 +744,20 @@ TypedArray<Dictionary> Object::snapshot_get_user_signals() const {
 }
 
 TypedArray<Dictionary> Object::snapshot_get_connections() const {
-	List<Connection> conns;
-	get_all_signal_connections(&conns);
+	ObjectSignalLock signal_lock(this);
 	TypedArray<Dictionary> out;
-	for (const Connection &c : conns) {
-		Dictionary d;
-		d["signal"] = c.signal.get_name();
-		d["callable"] = c.callable;
-		d["flags"] = c.flags;
-		out.push_back(d);
+	for (const KeyValue<StringName, SignalData> &E : signal_map) {
+		for (const KeyValue<Callable, SignalData::Slot> &slot_kv : E.value.slot_map) {
+			const Connection &c = slot_kv.value.conn;
+			Dictionary d;
+			d["signal"] = c.signal.get_name();
+			d["callable"] = c.callable;
+			d["flags"] = c.flags;
+			if (c.flags & CONNECT_REFERENCE_COUNTED) {
+				d["references"] = slot_kv.value.reference_count;
+			}
+			out.push_back(d);
+		}
 	}
 	return out;
 }

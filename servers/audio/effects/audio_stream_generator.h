@@ -97,6 +97,9 @@ public:
 	virtual double get_playback_position() const override;
 	virtual void seek(double p_time) override;
 
+	virtual Dictionary snapshot_get_state() const override; // komm64
+	virtual Error snapshot_set_state(const Dictionary &p_state) override; // komm64
+
 	bool push_frame(const Vector2 &p_frame);
 	bool can_push_buffer(int p_frames) const;
 	bool push_buffer(const PackedVector2Array &p_frames);

@@ -146,7 +146,7 @@ Ref<AudioStreamPlayback> AudioStreamPlayerInternal::play_basic() {
 	if (stream->is_monophonic() && is_playing()) {
 		stop_callable.call();
 	}
-	stream_playback = stream->instantiate_playback();
+	stream_playback = snapshot_playback.is_valid() ? snapshot_playback : stream->instantiate_tracked_playback(); // komm64
 	ERR_FAIL_COND_V_MSG(stream_playback.is_null(), stream_playback, "Failed to instantiate playback.");
 
 	for (const KeyValue<StringName, ParameterData> &K : playback_parameters) {
@@ -333,63 +333,32 @@ bool AudioStreamPlayerInternal::has_stream_playback() {
 }
 
 Dictionary AudioStreamPlayerInternal::snapshot_get_state(const Ref<AudioStreamPlayback> &p_starting, float p_start_from) {
-	Dictionary state;
+	Vector<Ref<AudioStreamPlayback>> voices = stream_playbacks;
+	if (p_starting.is_valid() && !voices.has(p_starting)) {
+		voices.push_back(p_starting);
+	}
 	Array playbacks;
-	bool any_paused = false;
-	bool finishing = false;
-	bool found_starting = false;
-
-	for (const Ref<AudioStreamPlayback> &playback : stream_playbacks) {
+	for (const Ref<AudioStreamPlayback> &playback : voices) {
 		if (playback.is_null()) {
 			continue;
 		}
+		Dictionary entry;
+		entry["playback"] = playback;
 		if (playback == p_starting) {
-			found_starting = true;
-			Dictionary entry;
 			entry["position"] = p_start_from;
 			entry["starting"] = true;
-			playbacks.push_back(entry);
-			continue;
-		}
-		const bool pb_active = AudioServer::get_singleton()->is_playback_active(playback);
-		const bool pb_paused = AudioServer::get_singleton()->is_playback_paused(playback);
-		if (!pb_active && !pb_paused) {
-			// A playback that ended in the mix and is not yet reaped: finished is still to come.
-			finishing = true;
-			continue;
-		}
-		if (pb_paused) {
-			any_paused = true;
-		}
-		Dictionary entry;
-		entry["position"] = AudioServer::get_singleton()->get_playback_position(playback);
-		// Save read-ahead buffer start and mix offset so resampled playbacks resume seamlessly.
-		AudioStreamPlaybackResampled *resampled = Object::cast_to<AudioStreamPlaybackResampled>(playback.ptr());
-		double start = 0;
-		uint64_t mix_offset = 0;
-		if (resampled != nullptr && resampled->snapshot_get_buffer(start, mix_offset)) {
-			entry["position"] = start;
-			entry["mix_offset"] = int64_t(mix_offset);
-		}
-		if (pb_paused) {
+		} else if (AudioServer::get_singleton()->is_playback_paused(playback)) {
 			entry["paused"] = true;
 			if (AudioServer::get_singleton()->snapshot_is_pause_pending(playback)) {
 				entry["pause_pending"] = true;
 			}
+		} else if (!AudioServer::get_singleton()->is_playback_active(playback)) {
+			entry["ended"] = true; // Ended in the mix and not yet reaped: finished is still to come.
 		}
 		playbacks.push_back(entry);
 	}
-
-	if (p_starting.is_valid() && !found_starting) {
-		Dictionary entry;
-		entry["position"] = p_start_from;
-		entry["starting"] = true;
-		playbacks.push_back(entry);
-	}
-
+	Dictionary state;
 	state["playbacks"] = playbacks;
-	state["stream_paused"] = any_paused;
-	state["finishing"] = finishing;
 	return state;
 }
 
@@ -397,51 +366,40 @@ Error AudioStreamPlayerInternal::snapshot_set_state(const Dictionary &p_state, c
 	stop_callable.call();
 	const Callable &start_callable = p_start_immediate.is_valid() ? p_start_immediate : play_callable;
 
-	if (p_state.has("playbacks") && p_state["playbacks"].get_type() == Variant::ARRAY) {
-		const Array playbacks = p_state["playbacks"];
-		for (int i = 0; i < playbacks.size(); i++) {
-			if (playbacks[i].get_type() != Variant::DICTIONARY) {
-				continue;
-			}
-			const Dictionary entry = playbacks[i];
-			const float pos = (float)entry.get("position", 0.0);
-			const bool starting = entry.get("starting", false);
-			Ref<AudioStreamPlayback> prev_last = stream_playbacks.is_empty() ? Ref<AudioStreamPlayback>() : stream_playbacks[stream_playbacks.size() - 1];
-			if (starting) {
-				play_callable.call(pos);
-			} else {
-				start_callable.call(pos);
-			}
-			if (stream_playbacks.is_empty() || stream_playbacks[stream_playbacks.size() - 1] == prev_last) {
-				continue;
-			}
-			Ref<AudioStreamPlayback> pb = stream_playbacks[stream_playbacks.size() - 1];
-			if (!starting && entry.has("mix_offset") && pb.is_valid()) {
-				AudioStreamPlaybackResampled *resampled = Object::cast_to<AudioStreamPlaybackResampled>(pb.ptr());
-				if (resampled != nullptr) {
-					resampled->snapshot_set_buffer(double(entry.get("position", 0.0)), uint64_t(int64_t(entry["mix_offset"])));
-				}
-			}
-			if (!starting && entry.get("paused", false) && pb.is_valid()) {
-				if (entry.get("pause_pending", false)) {
-					AudioServer::get_singleton()->set_playback_paused(pb, true);
-				} else {
-					AudioServer::get_singleton()->snapshot_restore_paused(pb);
-				}
-				if (_is_sample() && pb->get_sample_playback().is_valid()) {
-					AudioServer::get_singleton()->set_sample_playback_pause(pb->get_sample_playback(), true);
-				}
-			}
+	const Array playbacks = p_state.get("playbacks", Array());
+	for (int i = 0; i < playbacks.size(); i++) {
+		const Dictionary entry = playbacks[i];
+		Ref<AudioStreamPlayback> pb = entry.get("playback", Variant());
+		if (pb.is_null()) {
+			continue;
 		}
-	}
-
-	if (p_state.get("finishing", false) && stream.is_valid()) {
-		// An ended playback, reaped by the next process(), which emits finished.
-		Ref<AudioStreamPlayback> ended = stream->instantiate_playback();
-		if (ended.is_valid()) {
-			stream_playbacks.insert(0, ended);
+		if (entry.get("ended", false)) {
+			// Reaped by the next process(), which emits finished.
+			stream_playbacks.push_back(pb);
 			active.set();
 			_set_process(true);
+			continue;
+		}
+		const bool starting = entry.get("starting", false);
+		const Dictionary pb_state = pb->snapshot_get_state();
+		snapshot_playback = pb;
+		(starting ? play_callable : start_callable).call(entry.get("position", pb_state.get("position", 0.0)));
+		snapshot_playback.unref();
+		if (!stream_playbacks.has(pb)) {
+			continue;
+		}
+		if (!pb->get_is_sample()) {
+			pb->snapshot_set_state(pb_state); // Starting it has reset it.
+		}
+		if (entry.get("paused", false)) {
+			if (entry.get("pause_pending", false)) {
+				AudioServer::get_singleton()->set_playback_paused(pb, true);
+			} else {
+				AudioServer::get_singleton()->snapshot_restore_paused(pb);
+			}
+			if (_is_sample() && pb->get_sample_playback().is_valid()) {
+				AudioServer::get_singleton()->set_sample_playback_pause(pb->get_sample_playback(), true);
+			}
 		}
 	}
 	return OK;
