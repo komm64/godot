@@ -669,11 +669,24 @@
 				Returns the actions the project's code holds pressed ([method action_press], or an [InputEventAction] passed to [method parse_input_event]), and the presses and releases that [method is_action_just_pressed] and [method is_action_just_released] still report from now on. Actions held only by a device (a key, a button, an axis) are left out. Pass it to [method snapshot_set_actions], for example after loading a save.
 			</description>
 		</method>
+		<method name="snapshot_get_pending_events" qualifiers="const">
+			<return type="InputEventAction[]" />
+			<description>
+				Returns the [InputEventAction]s passed to [method parse_input_event] that are not sent yet: with [member use_accumulated_input], events wait for the next frame. Events of other kinds are taken for a device's and left out. Pass them to [method snapshot_set_pending_events], for example after loading a save.
+			</description>
+		</method>
 		<method name="snapshot_set_actions">
 			<return type="void" />
 			<param index="0" name="actions" type="Dictionary" />
 			<description>
 				Makes the actions the project's code holds pressed those of [param actions], as [method snapshot_get_actions] returned them; the others it holds are let go without counting as just released. What the devices hold down stays as it is.
+			</description>
+		</method>
+		<method name="snapshot_set_pending_events">
+			<return type="void" />
+			<param index="0" name="events" type="InputEventAction[]" />
+			<description>
+				Makes [param events] the [InputEventAction]s that wait to be sent, in place of those that wait now. Events of other kinds stay.
 			</description>
 		</method>
 		<method name="start_joy_motion_sensors_calibration" experimental="">

@@ -195,6 +195,8 @@ void Input::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("action_release", "action"), &Input::action_release);
 	ClassDB::bind_method(D_METHOD("snapshot_get_actions"), &Input::snapshot_get_actions); // komm64
 	ClassDB::bind_method(D_METHOD("snapshot_set_actions", "actions"), &Input::snapshot_set_actions); // komm64
+	ClassDB::bind_method(D_METHOD("snapshot_get_pending_events"), &Input::snapshot_get_pending_events); // komm64
+	ClassDB::bind_method(D_METHOD("snapshot_set_pending_events", "events"), &Input::snapshot_set_pending_events); // komm64
 	ClassDB::bind_method(D_METHOD("set_default_cursor_shape", "shape"), &Input::set_default_cursor_shape, DEFVAL(CURSOR_ARROW));
 	ClassDB::bind_method(D_METHOD("get_current_cursor_shape"), &Input::get_current_cursor_shape);
 	ClassDB::bind_method(D_METHOD("set_custom_mouse_cursor", "image", "shape", "hotspot"), &Input::set_custom_mouse_cursor, DEFVAL(CURSOR_ARROW), DEFVAL(Vector2()));
@@ -1531,6 +1533,34 @@ void Input::snapshot_set_actions(const Dictionary &p_actions) {
 		state.released_event_id = ObjectID();
 		state.exact = in.get("exact", state.exact);
 		_update_action_cache(E.key, state);
+	}
+}
+
+TypedArray<InputEventAction> Input::snapshot_get_pending_events() const {
+	_THREAD_SAFE_METHOD_
+
+	TypedArray<InputEventAction> events;
+	for (const Ref<InputEvent> &event : buffered_events) {
+		if (Object::cast_to<InputEventAction>(*event)) {
+			events.push_back(event);
+		}
+	}
+	return events;
+}
+
+void Input::snapshot_set_pending_events(const TypedArray<InputEventAction> &p_events) {
+	_THREAD_SAFE_METHOD_
+
+	for (List<Ref<InputEvent>>::Element *E = buffered_events.front(); E;) {
+		List<Ref<InputEvent>>::Element *next = E->next();
+		if (Object::cast_to<InputEventAction>(*E->get())) {
+			buffered_events.erase(E);
+		}
+		E = next;
+	}
+	for (const Ref<InputEvent> event : p_events) {
+		ERR_CONTINUE(event.is_null());
+		buffered_events.push_back(event);
 	}
 }
 
