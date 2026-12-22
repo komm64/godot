@@ -1036,6 +1036,12 @@
 				Returns when this node last entered the scene tree, counted over all nodes (0 if it never has). The engine keeps some orders by when nodes entered the tree: viewports are drawn in the order they became active, for one. Savestate systems make the saved nodes again in this order.
 			</description>
 		</method>
+		<method name="snapshot_get_internal_mode" qualifiers="const">
+			<return type="int" enum="Node.InternalMode" />
+			<description>
+				Returns the [enum InternalMode] this node was added to its parent with. See [method add_child].
+			</description>
+		</method>
 		<method name="snapshot_get_name_counter" qualifiers="static">
 			<return type="int" />
 			<description>
@@ -1046,6 +1052,12 @@
 			<return type="PackedInt64Array" />
 			<description>
 				komm64: Returns the instance IDs of the nodes that are outside the scene tree and have no parent, the tops of orphan subtrees. Unlike [method get_orphan_node_ids], it works in release builds too. A savestate system frees those of the replaced game on load.
+			</description>
+		</method>
+		<method name="snapshot_is_added_by_script" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] if a script or extension added this node to its parent with [method add_child] or [method add_sibling], [code]false[/code] if the engine did, such as the scroll bars of a [ScrollContainer] or the nodes of a [PackedScene]. Savestate systems save the internal nodes a script added and leave the others to the engine, which makes them again with their parent.
 			</description>
 		</method>
 		<method name="snapshot_set_name">

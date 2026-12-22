@@ -212,6 +212,7 @@ private:
 		HashMap<StringName, Node *> owned_unique_nodes;
 		bool unique_name_in_owner = false;
 		InternalMode internal_mode = INTERNAL_MODE_DISABLED;
+		bool added_by_script = false; // komm64: through the bound add_child() or add_sibling()
 		mutable int internal_children_front_count_cache = 0;
 		mutable int internal_children_back_count_cache = 0;
 		mutable int external_children_count_cache = 0;
@@ -395,7 +396,11 @@ protected:
 
 	friend class SceneState;
 
-	void _add_child_nocheck(Node *p_child, const StringName &p_name, InternalMode p_internal_mode = INTERNAL_MODE_DISABLED);
+	void _add_child_nocheck(Node *p_child, const StringName &p_name, InternalMode p_internal_mode = INTERNAL_MODE_DISABLED, bool p_by_script = false);
+	void _add_child(RequiredParam<Node> rp_child, bool p_force_readable_name, InternalMode p_internal, bool p_by_script);
+	void _add_sibling(RequiredParam<Node> rp_sibling, bool p_force_readable_name, bool p_by_script);
+	void _add_child_bind(RequiredParam<Node> rp_child, bool p_force_readable_name, InternalMode p_internal);
+	void _add_sibling_bind(RequiredParam<Node> rp_sibling, bool p_force_readable_name);
 	void _set_owner_nocheck(Node *p_owner);
 	void _set_name_nocheck(const StringName &p_name);
 
@@ -785,6 +790,7 @@ public:
 	static PackedInt64Array snapshot_get_orphan_roots();
 	static int64_t snapshot_get_name_counter();
 	int64_t snapshot_get_entered() const;
+	bool snapshot_is_added_by_script() const;
 	static void snapshot_set_name_counter(int64_t p_counter);
 
 #ifdef TOOLS_ENABLED

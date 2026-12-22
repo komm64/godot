@@ -1692,13 +1692,21 @@ Node::InternalMode Node::get_internal_mode() const {
 	return data.internal_mode;
 }
 
-void Node::_add_child_nocheck(Node *p_child, const StringName &p_name, InternalMode p_internal_mode) {
+// komm64: tells an internal node a script added from one the engine made, which
+// the engine makes again with its parent.
+bool Node::snapshot_is_added_by_script() const {
+	ERR_READ_THREAD_GUARD_V(false);
+	return data.added_by_script;
+}
+
+void Node::_add_child_nocheck(Node *p_child, const StringName &p_name, InternalMode p_internal_mode, bool p_by_script) {
 	//add a child node quickly, without name validation
 
 	p_child->data.name = p_name;
 	data.children.insert(p_name, p_child);
 
 	p_child->data.internal_mode = p_internal_mode;
+	p_child->data.added_by_script = p_by_script;
 
 	bool can_push_back = false;
 	switch (p_internal_mode) {
@@ -1740,6 +1748,14 @@ void Node::_add_child_nocheck(Node *p_child, const StringName &p_name, InternalM
 }
 
 void Node::add_child(RequiredParam<Node> rp_child, bool p_force_readable_name, InternalMode p_internal) {
+	_add_child(rp_child, p_force_readable_name, p_internal, false);
+}
+
+void Node::_add_child_bind(RequiredParam<Node> rp_child, bool p_force_readable_name, InternalMode p_internal) {
+	_add_child(rp_child, p_force_readable_name, p_internal, true);
+}
+
+void Node::_add_child(RequiredParam<Node> rp_child, bool p_force_readable_name, InternalMode p_internal, bool p_by_script) {
 	ERR_FAIL_COND_MSG(data.tree && !Thread::is_main_thread(), "Adding children to a node inside the SceneTree is only allowed from the main thread. Use call_deferred(\"add_child\",node).");
 
 	ERR_THREAD_GUARD
@@ -1760,17 +1776,25 @@ void Node::add_child(RequiredParam<Node> rp_child, bool p_force_readable_name, I
 	}
 #endif // DEBUG_ENABLED
 
-	_add_child_nocheck(p_child, p_child->data.name, p_internal);
+	_add_child_nocheck(p_child, p_child->data.name, p_internal, p_by_script);
 }
 
 void Node::add_sibling(RequiredParam<Node> rp_sibling, bool p_force_readable_name) {
+	_add_sibling(rp_sibling, p_force_readable_name, false);
+}
+
+void Node::_add_sibling_bind(RequiredParam<Node> rp_sibling, bool p_force_readable_name) {
+	_add_sibling(rp_sibling, p_force_readable_name, true);
+}
+
+void Node::_add_sibling(RequiredParam<Node> rp_sibling, bool p_force_readable_name, bool p_by_script) {
 	ERR_FAIL_COND_MSG(data.tree && !Thread::is_main_thread(), "Adding a sibling to a node inside the SceneTree is only allowed from the main thread. Use call_deferred(\"add_sibling\",node).");
 	EXTRACT_PARAM_OR_FAIL(p_sibling, rp_sibling);
 	ERR_FAIL_COND_MSG(p_sibling == this, vformat("Can't add sibling '%s' to itself.", p_sibling->get_name())); // adding to itself!
 	ERR_FAIL_NULL(data.parent);
 	ERR_FAIL_COND_MSG(data.parent->data.blocked > 0, "Parent node is busy setting up children, `add_sibling()` failed. Consider using `add_sibling.call_deferred(sibling)` instead.");
 
-	data.parent->add_child(p_sibling, p_force_readable_name, data.internal_mode);
+	data.parent->_add_child(p_sibling, p_force_readable_name, data.internal_mode, p_by_script);
 	data.parent->_update_children_cache();
 	data.parent->_move_child(p_sibling, get_index() + 1);
 }
@@ -3803,13 +3827,15 @@ void Node::_bind_methods() {
 	ClassDB::bind_static_method("Node", D_METHOD("snapshot_get_orphan_roots"), &Node::snapshot_get_orphan_roots);
 	ClassDB::bind_static_method("Node", D_METHOD("snapshot_get_name_counter"), &Node::snapshot_get_name_counter);
 	ClassDB::bind_method(D_METHOD("snapshot_get_entered"), &Node::snapshot_get_entered);
+	ClassDB::bind_method(D_METHOD("snapshot_get_internal_mode"), &Node::get_internal_mode);
+	ClassDB::bind_method(D_METHOD("snapshot_is_added_by_script"), &Node::snapshot_is_added_by_script);
 	ClassDB::bind_static_method("Node", D_METHOD("snapshot_set_name_counter", "counter"), &Node::snapshot_set_name_counter);
-	ClassDB::bind_method(D_METHOD("add_sibling", "sibling", "force_readable_name"), &Node::add_sibling, DEFVAL(false));
+	ClassDB::bind_method(D_METHOD("add_sibling", "sibling", "force_readable_name"), &Node::_add_sibling_bind, DEFVAL(false));
 
 	ClassDB::bind_method(D_METHOD("set_name", "name"), &Node::set_name);
 	ClassDB::bind_method(D_METHOD("snapshot_set_name", "name"), &Node::snapshot_set_name);
 	ClassDB::bind_method(D_METHOD("get_name"), &Node::get_name);
-	ClassDB::bind_method(D_METHOD("add_child", "node", "force_readable_name", "internal"), &Node::add_child, DEFVAL(false), DEFVAL(0));
+	ClassDB::bind_method(D_METHOD("add_child", "node", "force_readable_name", "internal"), &Node::_add_child_bind, DEFVAL(false), DEFVAL(0));
 	ClassDB::bind_method(D_METHOD("remove_child", "node"), &Node::remove_child);
 	ClassDB::bind_method(D_METHOD("reparent", "new_parent", "keep_global_transform"), &Node::reparent, DEFVAL(true));
 	ClassDB::bind_method(D_METHOD("get_child_count", "include_internal"), &Node::get_child_count, DEFVAL(false)); // Note that the default value bound for include_internal is false, while the method is declared with true. This is because internal nodes are irrelevant for GDSCript.
