@@ -663,6 +663,19 @@
 				[b]Note:[/b] Some 3rd party tools can contribute to the list of ignored devices. For example, [i]SteamInput[/i] creates virtual devices from physical devices for remapping purposes. To avoid handling the same input device twice, the original device is added to the ignore list.
 			</description>
 		</method>
+		<method name="snapshot_get_actions" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns the actions the project's code holds pressed ([method action_press], or an [InputEventAction] passed to [method parse_input_event]), and the presses and releases that [method is_action_just_pressed] and [method is_action_just_released] still report from now on. Actions held only by a device (a key, a button, an axis) are left out. Pass it to [method snapshot_set_actions], for example after loading a save.
+			</description>
+		</method>
+		<method name="snapshot_set_actions">
+			<return type="void" />
+			<param index="0" name="actions" type="Dictionary" />
+			<description>
+				Makes the actions the project's code holds pressed those of [param actions], as [method snapshot_get_actions] returned them; the others it holds are let go without counting as just released. What the devices hold down stays as it is.
+			</description>
+		</method>
 		<method name="start_joy_motion_sensors_calibration" experimental="">
 			<return type="void" />
 			<param index="0" name="device" type="int" />

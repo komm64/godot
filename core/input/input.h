@@ -445,6 +445,8 @@ public:
 
 	void action_press(const StringName &p_action, float p_strength = 1.f);
 	void action_release(const StringName &p_action);
+	Dictionary snapshot_get_actions() const; // komm64
+	void snapshot_set_actions(const Dictionary &p_actions); // komm64
 
 	void set_emulate_touch_from_mouse(bool p_emulate);
 	bool is_emulating_touch_from_mouse() const;

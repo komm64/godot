@@ -193,6 +193,8 @@ void Input::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("warp_mouse", "position"), &Input::warp_mouse);
 	ClassDB::bind_method(D_METHOD("action_press", "action", "strength"), &Input::action_press, DEFVAL(1.f));
 	ClassDB::bind_method(D_METHOD("action_release", "action"), &Input::action_release);
+	ClassDB::bind_method(D_METHOD("snapshot_get_actions"), &Input::snapshot_get_actions); // komm64
+	ClassDB::bind_method(D_METHOD("snapshot_set_actions", "actions"), &Input::snapshot_set_actions); // komm64
 	ClassDB::bind_method(D_METHOD("set_default_cursor_shape", "shape"), &Input::set_default_cursor_shape, DEFVAL(CURSOR_ARROW));
 	ClassDB::bind_method(D_METHOD("get_current_cursor_shape"), &Input::get_current_cursor_shape);
 	ClassDB::bind_method(D_METHOD("set_custom_mouse_cursor", "image", "shape", "hotspot"), &Input::set_custom_mouse_cursor, DEFVAL(CURSOR_ARROW), DEFVAL(Vector2()));
@@ -209,7 +211,7 @@ void Input::_bind_methods() {
 
 	ADD_PROPERTY(PropertyInfo(Variant::INT, "mouse_mode"), "set_mouse_mode", "get_mouse_mode");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "use_accumulated_input"), "set_use_accumulated_input", "is_using_accumulated_input");
-	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "ignore_device_input"), "set_ignore_device_input", "is_ignoring_device_input");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "ignore_device_input", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_ignore_device_input", "is_ignoring_device_input");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "emulate_mouse_from_touch"), "set_emulate_mouse_from_touch", "is_emulating_mouse_from_touch");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "emulate_touch_from_mouse"), "set_emulate_touch_from_mouse", "is_emulating_touch_from_mouse");
 	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "ignore_joypad_on_unfocused_application"), "set_ignore_joypad_on_unfocused_application", "is_ignoring_joypad_on_unfocused_application");
@@ -1444,6 +1446,92 @@ void Input::action_release(const StringName &p_action) {
 	action_state.exact = true;
 	action_state.api_pressed = false;
 	action_state.api_strength = 0.0;
+}
+
+// komm64: the actions as the game's code pressed them, and the presses and
+// releases still to be seen as "just" made, in frames from now. What a device
+// holds down is left out: that is the player's hands, not the game.
+Dictionary Input::snapshot_get_actions() const {
+	const uint64_t physics_frame = Engine::get_singleton()->get_physics_frames();
+	const uint64_t process_frame = Engine::get_singleton()->get_process_frames();
+	Dictionary actions;
+	for (const KeyValue<StringName, ActionState> &E : action_states) {
+		const ActionState &state = E.value;
+		Dictionary out;
+		if (state.api_pressed) {
+			out["strength"] = state.api_strength;
+		}
+		Array events;
+		for (const KeyValue<int, ActionState::DeviceState> &kv : state.device_states) {
+			for (int i = 0; i < MAX_EVENT; i++) {
+				if (kv.value.pressed[i] && kv.value.event_type[i] == InputEventType::ACTION) {
+					events.push_back(Array{ kv.key, i, kv.value.strength[i] });
+				}
+			}
+		}
+		if (!events.is_empty()) {
+			out["events"] = events;
+		}
+		const auto add_frame = [&out](const char *p_key, uint64_t p_frame, uint64_t p_now) {
+			if (p_frame != UINT64_MAX && p_frame >= p_now) {
+				out[p_key] = int64_t(p_frame - p_now);
+			}
+		};
+		add_frame("pressed_physics", state.pressed_physics_frame, physics_frame);
+		add_frame("pressed_process", state.pressed_process_frame, process_frame);
+		add_frame("released_physics", state.released_physics_frame, physics_frame);
+		add_frame("released_process", state.released_process_frame, process_frame);
+		if (!out.is_empty()) {
+			out["exact"] = state.exact;
+			actions[E.key] = out;
+		}
+	}
+	return actions;
+}
+
+void Input::snapshot_set_actions(const Dictionary &p_actions) {
+	const uint64_t physics_frame = Engine::get_singleton()->get_physics_frames();
+	const uint64_t process_frame = Engine::get_singleton()->get_process_frames();
+	for (const KeyValue<StringName, InputMap::Action> &E : InputMap::get_singleton()->get_action_map()) {
+		const Dictionary in = p_actions.get(E.key, Dictionary());
+		if (in.is_empty() && !action_states.has(E.key)) {
+			continue;
+		}
+		ActionState &state = action_states[E.key];
+		state.api_pressed = in.has("strength");
+		state.api_strength = in.get("strength", 0.0);
+		for (KeyValue<int, ActionState::DeviceState> &kv : state.device_states) {
+			for (int i = 0; i < MAX_EVENT; i++) {
+				if (kv.value.event_type[i] == InputEventType::ACTION) {
+					kv.value.pressed[i] = false;
+					kv.value.strength[i] = 0.0;
+					kv.value.raw_strength[i] = 0.0;
+				}
+			}
+		}
+		for (const Variant &v : Array(in.get("events", Array()))) {
+			const Array event = v;
+			ERR_CONTINUE(event.size() != 3);
+			const int index = event[1];
+			ERR_CONTINUE(index < 0 || index >= int(MAX_EVENT));
+			ActionState::DeviceState &device_state = state.device_states[event[0]];
+			device_state.pressed[index] = true;
+			device_state.strength[index] = event[2];
+			device_state.raw_strength[index] = event[2];
+			device_state.event_type[index] = InputEventType::ACTION;
+		}
+		const auto get_frame = [&in](const char *p_key, uint64_t p_now) {
+			return in.has(p_key) ? p_now + uint64_t(int64_t(in[p_key])) : UINT64_MAX;
+		};
+		state.pressed_physics_frame = get_frame("pressed_physics", physics_frame);
+		state.pressed_process_frame = get_frame("pressed_process", process_frame);
+		state.released_physics_frame = get_frame("released_physics", physics_frame);
+		state.released_process_frame = get_frame("released_process", process_frame);
+		state.pressed_event_id = ObjectID();
+		state.released_event_id = ObjectID();
+		state.exact = in.get("exact", state.exact);
+		_update_action_cache(E.key, state);
+	}
 }
 
 void Input::set_emulate_touch_from_mouse(bool p_emulate) {
