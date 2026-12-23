@@ -475,6 +475,49 @@ void VideoStreamPlayer::set_stream_position(double p_position) {
 	}
 }
 
+// komm64
+Dictionary VideoStreamPlayer::snapshot_get_state() const {
+	Dictionary state;
+	if (playback.is_valid()) {
+		state["playback"] = playback->snapshot_get_state();
+		state["first_frame"] = first_frame;
+		// A pause the tree made is not kept: the tree it is set in makes its own.
+		state["processing"] = is_processing_internal() || paused_from_tree;
+	}
+	return state;
+}
+
+Error VideoStreamPlayer::snapshot_set_state(const Dictionary &p_state) {
+	if (p_state.is_empty()) {
+		return OK;
+	}
+	ERR_FAIL_COND_V(playback.is_null(), ERR_UNCONFIGURED);
+
+	resampler.flush();
+	playback->snapshot_set_state(p_state.get("playback", Dictionary()));
+	playback->set_paused(paused);
+	first_frame = p_state.get("first_frame", false);
+	paused_from_tree = false;
+	set_process_internal(p_state.get("processing", false));
+	if (is_inside_tree() && !can_process()) {
+		_notification(NOTIFICATION_PAUSED);
+	}
+
+	const Ref<Texture2D> playback_texture = playback->get_texture();
+	if (playback_texture != texture) {
+		if (texture.is_valid()) {
+			texture->disconnect_changed(callable_mp(this, &VideoStreamPlayer::texture_changed));
+		}
+		texture = playback_texture;
+		if (texture.is_valid()) {
+			texture->connect_changed(callable_mp(this, &VideoStreamPlayer::texture_changed).bind(texture));
+		}
+		texture_changed(texture);
+		queue_redraw();
+	}
+	return OK;
+}
+
 Ref<Texture2D> VideoStreamPlayer::get_video_texture() const {
 	if (playback.is_valid()) {
 		return playback->get_texture();
@@ -571,6 +614,9 @@ void VideoStreamPlayer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_bus"), &VideoStreamPlayer::get_bus);
 
 	ClassDB::bind_method(D_METHOD("get_video_texture"), &VideoStreamPlayer::get_video_texture);
+
+	ClassDB::bind_method(D_METHOD("snapshot_get_state"), &VideoStreamPlayer::snapshot_get_state);
+	ClassDB::bind_method(D_METHOD("snapshot_set_state", "state"), &VideoStreamPlayer::snapshot_set_state);
 
 	ADD_SIGNAL(MethodInfo("finished"));
 

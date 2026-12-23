@@ -112,6 +112,12 @@
 				Returns [code]true[/code] if this audio stream only supports one channel ([i]monophony[/i]), or [code]false[/code] if the audio stream supports two or more channels ([i]polyphony[/i]).
 			</description>
 		</method>
+		<method name="snapshot_instantiate_playback">
+			<return type="AudioStreamPlayback" />
+			<description>
+				Like [method instantiate_playback], but does not use random numbers or change this stream. For savestate systems, to make the playback that [method AudioStreamPlayback.snapshot_set_state] then sets.
+			</description>
+		</method>
 	</methods>
 	<signals>
 		<signal name="parameter_list_changed">

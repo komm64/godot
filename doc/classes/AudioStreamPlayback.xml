@@ -127,6 +127,26 @@
 				Associates [AudioSamplePlayback] to this [AudioStreamPlayback] for playing back the audio sample of this stream.
 			</description>
 		</method>
+		<method name="snapshot_get_state" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns where this playback is, for savestate systems: the position, the loops done and, for a playback that plays other streams, the state of theirs. Empty if the class keeps no state.
+				[b]Note:[/b] Call it under [method AudioServer.lock] while the playback may be playing.
+			</description>
+		</method>
+		<method name="snapshot_get_stream" qualifiers="const">
+			<return type="AudioStream" />
+			<description>
+				Returns the [AudioStream] this playback was made from, or [code]null[/code] if it was not made by [method AudioStream.instantiate_playback], a player or another playback.
+			</description>
+		</method>
+		<method name="snapshot_set_state">
+			<return type="int" enum="Error" />
+			<param index="0" name="state" type="Dictionary" />
+			<description>
+				Restores a state produced by [method snapshot_get_state] on a playback of the same stream, made with [method AudioStream.snapshot_instantiate_playback].
+			</description>
+		</method>
 		<method name="start">
 			<return type="void" />
 			<param index="0" name="from_pos" type="float" default="0.0" />

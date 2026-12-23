@@ -771,7 +771,7 @@ void VideoStreamPlaybackTheora::seek(double p_time) {
 			video_write(yuv);
 			current_frame_time = last_video_time;
 		} else {
-			next_frame_time = current_frame_time;
+			next_frame_time = last_video_time; // komm64: was current_frame_time, which showed this frame for one update only
 			video_ready = true;
 		}
 	}
@@ -787,6 +787,32 @@ void VideoStreamPlaybackTheora::set_audio_track(int p_idx) {
 
 int VideoStreamPlaybackTheora::get_mix_rate() const {
 	return vi.rate;
+}
+
+// komm64: decoding again from the keyframe before the time gives the same
+// frames. The texture is the saved one, which the game may show elsewhere.
+Dictionary VideoStreamPlaybackTheora::snapshot_get_state() const {
+	Dictionary state;
+	state["playing"] = playing;
+	state["time"] = time;
+	state["delay_compensation"] = delay_compensation;
+	state["drawn"] = current_frame_time >= 0;
+	state["texture"] = texture;
+	return state;
+}
+
+void VideoStreamPlaybackTheora::snapshot_set_state(const Dictionary &p_state) {
+	Ref<ImageTexture> saved = p_state.get("texture", Variant());
+	if (saved.is_valid() && saved->get_size() == texture->get_size()) {
+		texture = saved;
+	}
+	const double saved_time = p_state.get("time", 0.0);
+	// While it plays, a seek draws its frame at once; else the next update() does.
+	playing = p_state.get("drawn", false);
+	seek(MIN(saved_time, stream_length - CMP_EPSILON)); // Nothing is done for one at the end.
+	time = saved_time;
+	playing = p_state.get("playing", false);
+	delay_compensation = p_state.get("delay_compensation", 0.0);
 }
 
 VideoStreamPlaybackTheora::VideoStreamPlaybackTheora() {

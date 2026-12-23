@@ -246,6 +246,26 @@ bool AudioStreamPlaybackOggVorbis::is_playing() const {
 	return active;
 }
 
+// komm64
+Dictionary AudioStreamPlaybackOggVorbis::snapshot_get_state() const {
+	Dictionary state = AudioStreamPlaybackResampled::snapshot_get_state();
+	state["loops"] = loops;
+	if (loop_fade_remaining < FADE_SIZE) {
+		state["loop_fade"] = _snapshot_pack_frames(loop_fade, FADE_SIZE);
+		state["loop_fade_remaining"] = loop_fade_remaining;
+	}
+	return state;
+}
+
+// komm64
+Error AudioStreamPlaybackOggVorbis::snapshot_set_state(const Dictionary &p_state) {
+	AudioStreamPlaybackResampled::snapshot_set_state(p_state);
+	loops = p_state.get("loops", 0);
+	_snapshot_unpack_frames(p_state.get("loop_fade", PackedVector2Array()), loop_fade, FADE_SIZE);
+	loop_fade_remaining = p_state.get("loop_fade_remaining", FADE_SIZE);
+	return OK;
+}
+
 int AudioStreamPlaybackOggVorbis::get_loop_count() const {
 	return loops;
 }

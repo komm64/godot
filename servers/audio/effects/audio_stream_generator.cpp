@@ -213,6 +213,32 @@ bool AudioStreamGeneratorPlayback::is_playing() const {
 	return active;
 }
 
+// komm64
+Dictionary AudioStreamGeneratorPlayback::snapshot_get_state() const {
+	Dictionary state = AudioStreamPlaybackResampled::snapshot_get_state();
+	LocalVector<AudioFrame> frames;
+	frames.resize(buffer.data_left());
+	buffer.copy(frames.ptr(), 0, frames.size());
+	state["frames"] = _snapshot_pack_frames(frames.ptr(), frames.size());
+	state["skips"] = skips;
+	state["mixed"] = mixed;
+	return state;
+}
+
+// komm64
+Error AudioStreamGeneratorPlayback::snapshot_set_state(const Dictionary &p_state) {
+	AudioStreamPlaybackResampled::snapshot_set_state(p_state);
+	const PackedVector2Array packed = p_state.get("frames", PackedVector2Array());
+	LocalVector<AudioFrame> frames;
+	frames.resize(packed.size());
+	_snapshot_unpack_frames(packed, frames.ptr(), frames.size());
+	buffer.clear();
+	buffer.write(frames.ptr(), frames.size());
+	skips = p_state.get("skips", 0);
+	mixed = p_state.get("mixed", 0.0);
+	return OK;
+}
+
 int AudioStreamGeneratorPlayback::get_loop_count() const {
 	return 0;
 }

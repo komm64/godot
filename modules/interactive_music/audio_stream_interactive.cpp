@@ -546,6 +546,67 @@ AudioStreamPlaybackInteractive::AudioStreamPlaybackInteractive() {
 AudioStreamPlaybackInteractive::~AudioStreamPlaybackInteractive() {
 }
 
+// komm64
+Dictionary AudioStreamPlaybackInteractive::snapshot_get_state() const {
+	Dictionary state;
+	state["active"] = active;
+	state["playback_current"] = playback_current;
+	state["return_memory"] = return_memory;
+	state["switch_request"] = switch_request;
+	if (version == stream->version) { // Otherwise the next mix stops it, and start() makes the playbacks again.
+		Array clips;
+		for (int i = 0; i < stream->clip_count; i++) {
+			const State &s = states[i];
+			Dictionary clip;
+			if (s.playback.is_valid()) {
+				clip["playback"] = s.playback->snapshot_get_state();
+				clip["active"] = s.active;
+				clip["fade_wait"] = s.fade_wait;
+				clip["fade_volume"] = s.fade_volume;
+				clip["fade_speed"] = s.fade_speed;
+				clip["auto_advance"] = s.auto_advance;
+				clip["first_mix"] = s.first_mix;
+				clip["previous_position"] = s.previous_position;
+			}
+			clips.push_back(clip);
+		}
+		state["clips"] = clips;
+	}
+	return state;
+}
+
+// komm64
+Error AudioStreamPlaybackInteractive::snapshot_set_state(const Dictionary &p_state) {
+	const Array clips = p_state.get("clips", Array());
+	for (int i = 0; i < AudioStreamInteractive::MAX_CLIPS; i++) {
+		State &s = states[i];
+		s = State();
+		if (i >= MIN(clips.size(), stream->clip_count) || stream->clips[i].stream.is_null()) {
+			continue;
+		}
+		s.stream = stream->clips[i].stream;
+		s.playback = s.stream->snapshot_instantiate_playback();
+		const Dictionary clip = clips[i];
+		if (s.playback.is_null() || clip.is_empty()) {
+			continue;
+		}
+		s.playback->snapshot_set_state(clip["playback"]);
+		s.active = clip["active"];
+		s.fade_wait = clip["fade_wait"];
+		s.fade_volume = clip["fade_volume"];
+		s.fade_speed = clip["fade_speed"];
+		s.auto_advance = clip["auto_advance"];
+		s.first_mix = clip["first_mix"];
+		s.previous_position = clip["previous_position"];
+	}
+	version = p_state.has("clips") ? stream->version : 0;
+	active = p_state.get("active", false);
+	playback_current = p_state.get("playback_current", -1);
+	return_memory = p_state.get("return_memory", -1);
+	switch_request = p_state.get("switch_request", -1);
+	return OK;
+}
+
 void AudioStreamPlaybackInteractive::stop() {
 	if (!active) {
 		return;

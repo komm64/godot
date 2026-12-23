@@ -992,22 +992,16 @@
 				Drops every function of this object's script that is suspended in an [code]await[/code], so none of them resumes. Used when a saved state replaces the object's state.
 			</description>
 		</method>
+		<method name="snapshot_get_connections" qualifiers="const">
+			<return type="Dictionary[]" />
+			<description>
+				Returns every outgoing signal connection of this object as [code]{signal: StringName, callable: Callable, flags: int}[/code], including connections the engine makes. One made with [constant CONNECT_REFERENCE_COUNTED] also has [code]references[/code], how many times it is connected. One call instead of [method get_signal_list] and [method get_signal_connection_list] for each signal, for saving an object's state.
+			</description>
+		</method>
 		<method name="snapshot_get_pending_awaits" qualifiers="const">
 			<return type="Array" />
 			<description>
 				Returns the functions of this object's script that are suspended in an [code]await[/code], each as a [Dictionary] with [code]function[/code] ([StringName]), [code]source[/code] (the script path) and [code]line[/code] ([int]). A saved state does not hold them.
-			</description>
-		</method>
-		<method name="snapshot_get_connections" qualifiers="const">
-			<return type="Dictionary[]" />
-			<description>
-				Returns every outgoing signal connection of this object as [code]{signal: StringName, callable: Callable, flags: int}[/code], including connections the engine makes. One call instead of [method get_signal_list] and [method get_signal_connection_list] for each signal, for saving an object's state.
-			</description>
-		</method>
-		<method name="snapshot_get_user_signals" qualifiers="const">
-			<return type="Dictionary[]" />
-			<description>
-				Returns the signals added to this object with [method add_user_signal], in the format of [method get_signal_list]. Unlike filtering [method get_signal_list] with [method has_user_signal], it does not list the class's and the script's signals, so it is cheap to call on every object when saving state.
 			</description>
 		</method>
 		<method name="snapshot_get_properties" qualifiers="const">
@@ -1016,6 +1010,12 @@
 			<param index="1" name="exclude_usage" type="int" enum="PropertyUsageFlags" is_bitfield="true" default="0" />
 			<description>
 				Returns the properties whose usage has a bit of [param usage] and none of [param exclude_usage], as [code]{name: value}[/code] in [method get_property_list] order. One call instead of [method get_property_list] and [method get] for each property, for saving an object's state.
+			</description>
+		</method>
+		<method name="snapshot_get_user_signals" qualifiers="const">
+			<return type="Dictionary[]" />
+			<description>
+				Returns the signals added to this object with [method add_user_signal], in the format of [method get_signal_list]. Unlike filtering [method get_signal_list] with [method has_user_signal], it does not list the class's and the script's signals, so it is cheap to call on every object when saving state.
 			</description>
 		</method>
 		<method name="snapshot_set_properties">

@@ -141,6 +141,50 @@ void AudioStreamPlayback::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_loop_count"), &AudioStreamPlayback::get_loop_count);
 	ClassDB::bind_method(D_METHOD("get_playback_position"), &AudioStreamPlayback::get_playback_position);
 	ClassDB::bind_method(D_METHOD("is_playing"), &AudioStreamPlayback::is_playing);
+	ClassDB::bind_method(D_METHOD("snapshot_get_stream"), &AudioStreamPlayback::snapshot_get_stream); // komm64
+	ClassDB::bind_method(D_METHOD("snapshot_get_state"), &AudioStreamPlayback::snapshot_get_state); // komm64
+	ClassDB::bind_method(D_METHOD("snapshot_set_state", "state"), &AudioStreamPlayback::snapshot_set_state); // komm64
+}
+
+// komm64
+PackedVector2Array AudioStreamPlayback::_snapshot_pack_frames(const AudioFrame *p_frames, int p_count) {
+	PackedVector2Array ret;
+	ret.resize(p_count);
+	Vector2 *w = ret.ptrw();
+	for (int i = 0; i < p_count; i++) {
+		w[i] = Vector2(p_frames[i].left, p_frames[i].right);
+	}
+	return ret;
+}
+
+// komm64
+void AudioStreamPlayback::_snapshot_unpack_frames(const PackedVector2Array &p_from, AudioFrame *r_frames, int p_count) {
+	for (int i = 0; i < p_count; i++) {
+		r_frames[i] = i < p_from.size() ? AudioFrame(p_from[i].x, p_from[i].y) : AudioFrame(0.0, 0.0);
+	}
+}
+
+// komm64
+Ref<AudioStream> AudioStreamPlayback::snapshot_get_stream() const {
+	return snapshot_stream;
+}
+
+// komm64
+Dictionary AudioStreamPlayback::snapshot_get_state() const {
+	Dictionary state;
+	if (is_playing()) {
+		state["position"] = get_playback_position();
+	}
+	return state;
+}
+
+// komm64
+Error AudioStreamPlayback::snapshot_set_state(const Dictionary &p_state) {
+	stop();
+	if (p_state.has("position")) {
+		start(p_state["position"]);
+	}
+	return OK;
 }
 
 AudioStreamPlayback::AudioStreamPlayback() {}
@@ -163,29 +207,27 @@ void AudioStreamPlaybackResampled::begin_resample() {
 	mix_offset = 0;
 }
 
-bool AudioStreamPlaybackResampled::snapshot_get_buffer(double &r_start, uint64_t &r_mix_offset) {
-	const float rate = get_stream_sampling_rate();
-	if (rate <= 0) {
-		return false;
-	}
-	const int frames = internal_buffer_end == (unsigned int)-1 ? INTERNAL_BUFFER_LEN : int(internal_buffer_end);
-	r_start = get_playback_position() - double(frames) / rate;
-	r_mix_offset = mix_offset;
-	return r_start >= 0;
+// komm64
+Dictionary AudioStreamPlaybackResampled::snapshot_get_state() const {
+	Dictionary state = AudioStreamPlayback::snapshot_get_state();
+	state["buffer"] = _snapshot_pack_frames(internal_buffer, INTERNAL_BUFFER_LEN + CUBIC_INTERP_HISTORY);
+	state["buffer_end"] = int(internal_buffer_end);
+	state["mix_offset"] = int64_t(mix_offset);
+	return state;
 }
 
-// Refills the resample buffer from p_start (+0.5/rate because seek() truncates seconds to frames).
-void AudioStreamPlaybackResampled::snapshot_set_buffer(double p_start, uint64_t p_mix_offset) {
-	const float rate = get_stream_sampling_rate();
-	if (rate > 0) {
-		seek(p_start + 0.5 / rate);
-		for (int i = 0; i < CUBIC_INTERP_HISTORY; i++) {
-			internal_buffer[i] = AudioFrame(0.0, 0.0);
-		}
-		const int frames = _mix_internal(internal_buffer + CUBIC_INTERP_HISTORY, INTERNAL_BUFFER_LEN);
-		internal_buffer_end = frames == INTERNAL_BUFFER_LEN ? (unsigned int)-1 : (unsigned int)frames;
+// komm64: The position is where the next read of the stream goes on, after the frames already in the buffer.
+Error AudioStreamPlaybackResampled::snapshot_set_state(const Dictionary &p_state) {
+	stop();
+	if (p_state.has("position")) {
+		start(0.0); // Not at the position: near the end of the stream the first read would end the playback.
+		const float rate = get_stream_sampling_rate();
+		seek(double(p_state["position"]) + (rate > 0 ? 0.5 / rate : 0.0)); // seek() truncates seconds to frames.
 	}
-	mix_offset = p_mix_offset;
+	_snapshot_unpack_frames(p_state.get("buffer", PackedVector2Array()), internal_buffer, INTERNAL_BUFFER_LEN + CUBIC_INTERP_HISTORY);
+	internal_buffer_end = (unsigned int)int(p_state.get("buffer_end", -1));
+	mix_offset = uint64_t(int64_t(p_state.get("mix_offset", 0)));
+	return OK;
 }
 
 int AudioStreamPlaybackResampled::_mix_internal(AudioFrame *p_buffer, int p_frames) {
@@ -268,6 +310,20 @@ Ref<AudioStreamPlayback> AudioStream::instantiate_playback() {
 	Ref<AudioStreamPlayback> ret;
 	GDVIRTUAL_CALL(_instantiate_playback, ret);
 	return ret;
+}
+
+// komm64
+Ref<AudioStreamPlayback> AudioStream::instantiate_tracked_playback() {
+	Ref<AudioStreamPlayback> ret = instantiate_playback();
+	if (ret.is_valid() && ret->snapshot_stream.is_null()) { // A scripted stream may hand out another stream's playback.
+		ret->snapshot_stream = Ref<AudioStream>(this);
+	}
+	return ret;
+}
+
+// komm64
+Ref<AudioStreamPlayback> AudioStream::snapshot_instantiate_playback() {
+	return instantiate_tracked_playback();
 }
 String AudioStream::get_stream_name() const {
 	String ret;
@@ -359,7 +415,8 @@ Ref<AudioSample> AudioStream::generate_sample() const {
 void AudioStream::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_length"), &AudioStream::get_length);
 	ClassDB::bind_method(D_METHOD("is_monophonic"), &AudioStream::is_monophonic);
-	ClassDB::bind_method(D_METHOD("instantiate_playback"), &AudioStream::instantiate_playback);
+	ClassDB::bind_method(D_METHOD("instantiate_playback"), &AudioStream::instantiate_tracked_playback); // komm64: Tracked.
+	ClassDB::bind_method(D_METHOD("snapshot_instantiate_playback"), &AudioStream::snapshot_instantiate_playback); // komm64
 	ClassDB::bind_method(D_METHOD("can_be_sampled"), &AudioStream::can_be_sampled);
 	ClassDB::bind_method(D_METHOD("generate_sample"), &AudioStream::generate_sample);
 	ClassDB::bind_method(D_METHOD("is_meta_stream"), &AudioStream::is_meta_stream);
@@ -638,7 +695,7 @@ Ref<AudioStreamPlayback> AudioStreamRandomizer::instance_playback_random() {
 	for (PoolEntry &entry : local_pool) {
 		cumulative_weight += entry.weight;
 		if (cumulative_weight > chosen_cumulative_weight) {
-			playback->playback = entry.stream->instantiate_playback();
+			playback->playback = entry.stream->instantiate_tracked_playback(); // komm64: Tracked.
 			last_playback = entry.stream;
 			break;
 		}
@@ -646,7 +703,7 @@ Ref<AudioStreamPlayback> AudioStreamRandomizer::instance_playback_random() {
 	if (playback->playback.is_null()) {
 		// This indicates a floating point error. Take the last element.
 		last_playback = local_pool[local_pool.size() - 1].stream;
-		playback->playback = local_pool.write[local_pool.size() - 1].stream->instantiate_playback();
+		playback->playback = local_pool.write[local_pool.size() - 1].stream->instantiate_tracked_playback(); // komm64: Tracked.
 	}
 	return playback;
 }
@@ -681,14 +738,14 @@ Ref<AudioStreamPlayback> AudioStreamRandomizer::instance_playback_no_repeats() {
 		cumulative_weight += entry.weight;
 		if (cumulative_weight > chosen_cumulative_weight) {
 			last_playback = entry.stream;
-			playback->playback = entry.stream->instantiate_playback();
+			playback->playback = entry.stream->instantiate_tracked_playback(); // komm64: Tracked.
 			break;
 		}
 	}
 	if (playback->playback.is_null()) {
 		// This indicates a floating point error. Take the last element.
 		last_playback = local_pool[local_pool.size() - 1].stream;
-		playback->playback = local_pool.write[local_pool.size() - 1].stream->instantiate_playback();
+		playback->playback = local_pool.write[local_pool.size() - 1].stream->instantiate_tracked_playback(); // komm64: Tracked.
 	}
 	return playback;
 }
@@ -717,7 +774,7 @@ Ref<AudioStreamPlayback> AudioStreamRandomizer::instance_playback_sequential() {
 	for (Ref<AudioStream> &entry : local_pool) {
 		if (found_last_stream) {
 			last_playback = entry;
-			playback->playback = entry->instantiate_playback();
+			playback->playback = entry->instantiate_tracked_playback(); // komm64: Tracked.
 			break;
 		}
 		if (entry == last_playback) {
@@ -727,7 +784,7 @@ Ref<AudioStreamPlayback> AudioStreamRandomizer::instance_playback_sequential() {
 	if (playback->playback.is_null()) {
 		// Wrap around
 		last_playback = local_pool[0];
-		playback->playback = local_pool.write[0]->instantiate_playback();
+		playback->playback = local_pool.write[0]->instantiate_tracked_playback(); // komm64: Tracked.
 	}
 	return playback;
 }
@@ -743,6 +800,31 @@ Ref<AudioStreamPlayback> AudioStreamRandomizer::instantiate_playback() {
 		default:
 			ERR_FAIL_V_MSG(nullptr, "Unhandled playback mode.");
 	}
+}
+
+// komm64
+Ref<AudioStreamPlayback> AudioStreamRandomizer::snapshot_instantiate_playback() {
+	Ref<AudioStreamPlaybackRandomizer> playback;
+	playback.instantiate();
+	playbacks.insert(playback.ptr());
+	playback->randomizer = Ref<AudioStreamRandomizer>(this);
+	playback->snapshot_stream = playback->randomizer;
+	return playback;
+}
+
+// komm64: The stream picked last, which the next pick depends on.
+Dictionary AudioStreamRandomizer::snapshot_get_state() const {
+	Dictionary state;
+	if (last_playback.is_valid()) {
+		state["last_stream"] = last_playback;
+	}
+	return state;
+}
+
+// komm64
+Error AudioStreamRandomizer::snapshot_set_state(const Dictionary &p_state) {
+	last_playback = p_state.get("last_stream", Variant());
+	return OK;
 }
 
 String AudioStreamRandomizer::get_stream_name() const {
@@ -766,6 +848,8 @@ bool AudioStreamRandomizer::is_monophonic() const {
 }
 
 void AudioStreamRandomizer::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("snapshot_get_state"), &AudioStreamRandomizer::snapshot_get_state); // komm64
+	ClassDB::bind_method(D_METHOD("snapshot_set_state", "state"), &AudioStreamRandomizer::snapshot_set_state); // komm64
 	ClassDB::bind_method(D_METHOD("add_stream", "index", "stream", "weight"), &AudioStreamRandomizer::add_stream, DEFVAL(1.0));
 	ClassDB::bind_method(D_METHOD("move_stream", "index_from", "index_to"), &AudioStreamRandomizer::move_stream);
 	ClassDB::bind_method(D_METHOD("remove_stream", "index"), &AudioStreamRandomizer::remove_stream);
@@ -895,6 +979,39 @@ int AudioStreamPlaybackRandomizer::mix(AudioFrame *p_buffer, float p_rate_scale,
 		}
 		return p_frames;
 	}
+}
+
+// komm64
+Dictionary AudioStreamPlaybackRandomizer::snapshot_get_state() const {
+	Dictionary state;
+	if (playback.is_valid()) {
+		state["stream"] = playback->snapshot_get_stream();
+		state["playback"] = playback->snapshot_get_state();
+	}
+	if (playing.is_valid()) {
+		state["pitch_scale"] = pitch_scale;
+		state["volume_scale"] = volume_scale;
+	}
+	return state;
+}
+
+// komm64
+Error AudioStreamPlaybackRandomizer::snapshot_set_state(const Dictionary &p_state) {
+	playing.unref();
+	playback.unref();
+	Ref<AudioStream> stream = p_state.get("stream", Variant());
+	if (stream.is_valid()) {
+		playback = stream->snapshot_instantiate_playback();
+	}
+	if (playback.is_valid()) {
+		playback->snapshot_set_state(p_state.get("playback", Dictionary()));
+	}
+	if (p_state.has("pitch_scale")) {
+		playing = playback;
+		pitch_scale = p_state["pitch_scale"];
+		volume_scale = p_state["volume_scale"];
+	}
+	return OK;
 }
 
 AudioStreamPlaybackRandomizer::~AudioStreamPlaybackRandomizer() {

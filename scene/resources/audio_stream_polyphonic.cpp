@@ -108,6 +108,61 @@ bool AudioStreamPlaybackPolyphonic::is_playing() const {
 	return active;
 }
 
+// komm64
+Dictionary AudioStreamPlaybackPolyphonic::snapshot_get_state() const {
+	Array voices;
+	for (const Stream &s : streams) {
+		Dictionary voice; // Empty for a free one.
+		if (s.active.is_set()) {
+			voice["stream"] = s.stream;
+			voice["playback"] = s.stream_playback->snapshot_get_state();
+			voice["pending_play"] = s.pending_play.is_set();
+			voice["finish_request"] = s.finish_request.is_set();
+			voice["play_offset"] = s.play_offset;
+			voice["pitch_scale"] = s.pitch_scale;
+			voice["prev_volume_db"] = s.prev_volume_db;
+			voice["volume_db"] = s.volume_db;
+			voice["id"] = s.id;
+		}
+		voices.push_back(voice);
+	}
+	Dictionary state;
+	state["active"] = active;
+	state["id_counter"] = id_counter;
+	state["voices"] = voices;
+	return state;
+}
+
+// komm64
+Error AudioStreamPlaybackPolyphonic::snapshot_set_state(const Dictionary &p_state) {
+	const Array voices = p_state.get("voices", Array());
+	streams.clear();
+	streams.resize(voices.size());
+	for (int i = 0; i < voices.size(); i++) {
+		const Dictionary voice = voices[i];
+		Stream &s = streams[i];
+		s.stream = voice.get("stream", Variant());
+		if (s.stream.is_valid()) {
+			s.stream_playback = s.stream->snapshot_instantiate_playback();
+		}
+		if (s.stream_playback.is_null()) {
+			continue;
+		}
+		s.stream_playback->snapshot_set_state(voice["playback"]);
+		s.pending_play.set_to(voice["pending_play"]);
+		s.finish_request.set_to(voice["finish_request"]);
+		s.play_offset = voice["play_offset"];
+		s.pitch_scale = voice["pitch_scale"];
+		s.prev_volume_db = voice["prev_volume_db"];
+		s.volume_db = voice["volume_db"];
+		s.id = voice["id"];
+		s.active.set();
+	}
+	active = p_state.get("active", false);
+	id_counter = p_state.get("id_counter", 1);
+	return OK;
+}
+
 int AudioStreamPlaybackPolyphonic::get_loop_count() const {
 	return 0;
 }

@@ -177,6 +177,48 @@ AudioStreamPlaybackPlaylist::~AudioStreamPlaybackPlaylist() {
 	}
 }
 
+// komm64
+Dictionary AudioStreamPlaybackPlaylist::snapshot_get_state() const {
+	Array playbacks;
+	PackedInt32Array order;
+	for (int i = 0; i < playlist->stream_count; i++) {
+		playbacks.push_back(playback[i].is_valid() ? playback[i]->snapshot_get_state() : Dictionary());
+		order.push_back(play_order[i]);
+	}
+	Dictionary state;
+	state["active"] = active;
+	state["playbacks"] = playbacks;
+	state["play_order"] = order;
+	state["play_index"] = play_index;
+	state["stream_todo"] = stream_todo;
+	state["fade_index"] = fade_index;
+	state["fade_volume"] = fade_volume;
+	state["offset"] = offset;
+	state["loop_count"] = loop_count;
+	return state;
+}
+
+// komm64
+Error AudioStreamPlaybackPlaylist::snapshot_set_state(const Dictionary &p_state) {
+	const Array playbacks = p_state.get("playbacks", Array());
+	const PackedInt32Array order = p_state.get("play_order", PackedInt32Array());
+	ERR_FAIL_COND_V(playbacks.size() != playlist->stream_count || order.size() != playlist->stream_count, ERR_INVALID_DATA);
+	for (int i = 0; i < playlist->stream_count; i++) {
+		if (playback[i].is_valid()) {
+			playback[i]->snapshot_set_state(playbacks[i]);
+		}
+		play_order[i] = order[i];
+	}
+	active = p_state["active"];
+	play_index = p_state["play_index"];
+	stream_todo = p_state["stream_todo"];
+	fade_index = p_state["fade_index"];
+	fade_volume = p_state["fade_volume"];
+	offset = p_state["offset"];
+	loop_count = p_state["loop_count"];
+	return OK;
+}
+
 void AudioStreamPlaybackPlaylist::stop() {
 	active = false;
 	for (int i = 0; i < playlist->stream_count; i++) {

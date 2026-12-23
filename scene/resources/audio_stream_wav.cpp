@@ -68,6 +68,36 @@ bool AudioStreamPlaybackWAV::is_playing() const {
 	return active;
 }
 
+// komm64
+Dictionary AudioStreamPlaybackWAV::snapshot_get_state() const {
+	Dictionary state = AudioStreamPlaybackResampled::snapshot_get_state();
+	state["offset"] = offset;
+	state["sign"] = int(sign);
+	if (base->format == AudioStreamWAV::FORMAT_IMA_ADPCM) {
+		PackedInt32Array adpcm;
+		for (const IMA_ADPCM_State &s : ima_adpcm) {
+			adpcm.append_array({ s.step_index, s.predictor, s.loop_step_index, s.loop_predictor, s.last_nibble, s.loop_pos, s.window_ofs });
+		}
+		state["ima_adpcm"] = adpcm;
+	}
+	return state;
+}
+
+// komm64
+Error AudioStreamPlaybackWAV::snapshot_set_state(const Dictionary &p_state) {
+	AudioStreamPlaybackResampled::snapshot_set_state(p_state);
+	offset = p_state.get("offset", 0);
+	sign = int(p_state.get("sign", 1));
+	const PackedInt32Array adpcm = p_state.get("ima_adpcm", PackedInt32Array());
+	if (adpcm.size() == 14) {
+		for (int i = 0; i < 2; i++) {
+			const int32_t *r = adpcm.ptr() + i * 7;
+			ima_adpcm[i] = { int16_t(r[0]), r[1], int16_t(r[2]), r[3], r[4], r[5], r[6] };
+		}
+	}
+	return OK;
+}
+
 int AudioStreamPlaybackWAV::get_loop_count() const {
 	return 0;
 }

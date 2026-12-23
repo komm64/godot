@@ -85,6 +85,10 @@ public:
 	virtual void set_mix_callback(AudioMixCallback p_callback, void *p_userdata);
 	virtual int get_channels() const;
 	virtual int get_mix_rate() const;
+
+	// komm64: for the snapshot of the player.
+	virtual Dictionary snapshot_get_state() const;
+	virtual void snapshot_set_state(const Dictionary &p_state);
 };
 
 class VideoStream : public Resource {
