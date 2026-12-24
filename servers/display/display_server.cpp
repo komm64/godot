@@ -1161,6 +1161,10 @@ Dictionary DisplayServer::snapshot_get_cursors() const {
 	return snapshot_cursors.duplicate(true);
 }
 
+void DisplayServer::snapshot_clear_cursors() {
+	snapshot_cursors.clear();
+}
+
 void DisplayServer::cursor_set_custom_image(const Ref<Resource> &p_cursor, DisplayServerEnums::CursorShape p_shape, const Vector2 &p_hotspot) {
 	WARN_PRINT("Custom cursor shape not supported by this display server.");
 }

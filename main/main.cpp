@@ -5407,6 +5407,7 @@ void Main::cleanup(bool p_force) {
 
 	//clear global shader variables before scene and other graphics stuff are deinitialized.
 	rendering_server->global_shader_parameters_clear();
+	display_server->snapshot_clear_cursors(); // komm64: Textures must go before RenderingServer.
 
 	// Release bus effects before GDExtensions unload (AudioServer::finish() runs after).
 	if (audio_server) {
