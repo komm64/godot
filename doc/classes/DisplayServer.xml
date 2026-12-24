@@ -1930,6 +1930,12 @@
 				[b]Note:[/b] This method is implemented on macOS and Windows.
 			</description>
 		</method>
+		<method name="snapshot_get_cursors" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns the custom cursor images in use, by [enum CursorShape], as [code][image, hotspot][/code]. Part of the k64 snapshot API.
+			</description>
+		</method>
 		<method name="status_indicator_get_rect" qualifiers="const">
 			<return type="Rect2" />
 			<param index="0" name="id" type="int" />

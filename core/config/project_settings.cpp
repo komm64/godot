@@ -221,10 +221,17 @@ String ProjectSettings::localize_path(const String &p_path) const {
 }
 
 void ProjectSettings::set_initial_value(const String &p_name, const Variant &p_value) {
+	_THREAD_SAFE_METHOD_ // komm64
 	ERR_FAIL_COND_MSG(!props.has(p_name), vformat("Request for nonexistent project setting: '%s'.", p_name));
 
 	// Duplicate so that if value is array or dictionary, changing the setting will not change the stored initial value.
 	props[p_name].initial = p_value.duplicate();
+
+	// komm64: A late GLOBAL_DEF supplies the original value.
+	Variant *original = snapshot_originals.getptr(p_name);
+	if (original && original->get_type() == Variant::NIL) {
+		*original = p_value;
+	}
 }
 
 void ProjectSettings::set_restart_if_changed(const String &p_name, bool p_restart) {
@@ -286,8 +293,56 @@ String ProjectSettings::globalize_path(const String &p_path) const {
 	return p_path;
 }
 
+// komm64: Save only settings changed since the game started.
+void ProjectSettings::snapshot_track_changes() {
+	_THREAD_SAFE_METHOD_
+	snapshot_tracking = true;
+}
+
+Dictionary ProjectSettings::snapshot_get_changes() const {
+	_THREAD_SAFE_METHOD_
+	Dictionary changes;
+	for (const KeyValue<StringName, Variant> &E : snapshot_originals) {
+		Variant value;
+		_get(E.key, value);
+		if (value != E.value) {
+			changes[E.key] = value;
+		}
+	}
+	return changes;
+}
+
+void ProjectSettings::snapshot_set_changes(const Dictionary &p_changes) {
+	{
+		_THREAD_SAFE_METHOD_
+		auto restore = [this](const StringName &p_name, const Variant &p_value) {
+			Variant value;
+			_get(p_name, value);
+			if (value != p_value) {
+				set(p_name, p_value);
+			}
+		};
+		for (const KeyValue<StringName, Variant> &E : snapshot_originals) {
+			if (!p_changes.has(E.key)) {
+				restore(E.key, E.value);
+			}
+		}
+		for (const KeyValue<Variant, Variant> &E : p_changes) {
+			restore(E.key, E.value);
+		}
+	}
+	_emit_changed();
+}
+
 bool ProjectSettings::_set(const StringName &p_name, const Variant &p_value) {
 	_THREAD_SAFE_METHOD_
+
+	// komm64: Remember the first value, including a missing setting.
+	if (snapshot_tracking && !snapshot_originals.has(p_name)) {
+		Variant original;
+		_get(p_name, original);
+		snapshot_originals.insert(p_name, original);
+	}
 
 	// Early return if value hasn't changed (unless it's being deleted)
 	if (p_value.get_type() != Variant::NIL) {
@@ -1618,6 +1673,8 @@ Variant ProjectSettings::get_editor_setting_override(const String &p_setting) co
 }
 
 void ProjectSettings::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("snapshot_get_changes"), &ProjectSettings::snapshot_get_changes); // komm64
+	ClassDB::bind_method(D_METHOD("snapshot_set_changes", "changes"), &ProjectSettings::snapshot_set_changes); // komm64
 	ClassDB::bind_method(D_METHOD("has_setting", "name"), &ProjectSettings::has_setting);
 	ClassDB::bind_method(D_METHOD("set_setting", "name", "value"), &ProjectSettings::set_setting);
 	ClassDB::bind_method(D_METHOD("get_setting", "name", "default_value"), &ProjectSettings::get_setting, DEFVAL(Variant()));

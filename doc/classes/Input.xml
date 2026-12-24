@@ -669,6 +669,12 @@
 				Returns the actions the project's code holds pressed ([method action_press], or an [InputEventAction] passed to [method parse_input_event]), and the presses and releases that [method is_action_just_pressed] and [method is_action_just_released] still report from now on. Actions held only by a device (a key, a button, an axis) are left out. Pass it to [method snapshot_set_actions], for example after loading a save.
 			</description>
 		</method>
+		<method name="snapshot_get_default_cursor_shape" qualifiers="const">
+			<return type="int" enum="Input.CursorShape" />
+			<description>
+				Returns the shape set by [method set_default_cursor_shape].
+			</description>
+		</method>
 		<method name="snapshot_get_pending_events" qualifiers="const">
 			<return type="InputEventAction[]" />
 			<description>

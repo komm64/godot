@@ -2248,7 +2248,22 @@ void RenderingServer::get_argument_options(const StringName &p_function, int p_i
 }
 #endif
 
+// komm64: Copy the last arguments while no other thread can change them.
+Dictionary RenderingServer::snapshot_get_settings() const {
+	MutexLock lock(snapshot_mutex);
+	return snapshot_settings.duplicate(true);
+}
+
+// komm64: Keep each setter's signature and use its name as the key.
+#define SNAPSHOT_METHOD(m_name) []() { \
+	struct Name { \
+		static StringName get() { return SNAME(#m_name); } \
+	}; \
+	return _snapshot_method<Name, &RenderingServer::m_name>(&RenderingServer::m_name); \
+}()
+
 void RenderingServer::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("snapshot_get_settings"), &RenderingServer::snapshot_get_settings); // komm64
 	BIND_CONSTANT(RSE::NO_INDEX_ARRAY);
 	BIND_CONSTANT(RSE::ARRAY_WEIGHTS_SIZE);
 	BIND_CONSTANT(RSE::CANVAS_ITEM_Z_MIN);
@@ -2540,8 +2555,8 @@ void RenderingServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("light_area_set_size", "light", "size"), &RenderingServer::light_area_set_size);
 	ClassDB::bind_method(D_METHOD("light_area_set_normalize_energy", "light", "enable"), &RenderingServer::light_area_set_normalize_energy);
 
-	ClassDB::bind_method(D_METHOD("light_projectors_set_filter", "filter"), &RenderingServer::light_projectors_set_filter);
-	ClassDB::bind_method(D_METHOD("lightmaps_set_bicubic_filter", "enable"), &RenderingServer::lightmaps_set_bicubic_filter);
+	ClassDB::bind_method(D_METHOD("light_projectors_set_filter", "filter"), SNAPSHOT_METHOD(light_projectors_set_filter)); // komm64
+	ClassDB::bind_method(D_METHOD("lightmaps_set_bicubic_filter", "enable"), SNAPSHOT_METHOD(lightmaps_set_bicubic_filter)); // komm64
 
 	BIND_ENUM_CONSTANT(RSE::LIGHT_PROJECTOR_FILTER_NEAREST);
 	BIND_ENUM_CONSTANT(RSE::LIGHT_PROJECTOR_FILTER_LINEAR);
@@ -2593,9 +2608,9 @@ void RenderingServer::_bind_methods() {
 	BIND_ENUM_CONSTANT(RSE::LIGHT_DIRECTIONAL_SKY_MODE_LIGHT_ONLY);
 	BIND_ENUM_CONSTANT(RSE::LIGHT_DIRECTIONAL_SKY_MODE_SKY_ONLY);
 
-	ClassDB::bind_method(D_METHOD("positional_soft_shadow_filter_set_quality", "quality"), &RenderingServer::positional_soft_shadow_filter_set_quality);
-	ClassDB::bind_method(D_METHOD("directional_soft_shadow_filter_set_quality", "quality"), &RenderingServer::directional_soft_shadow_filter_set_quality);
-	ClassDB::bind_method(D_METHOD("directional_shadow_atlas_set_size", "size", "is_16bits"), &RenderingServer::directional_shadow_atlas_set_size);
+	ClassDB::bind_method(D_METHOD("positional_soft_shadow_filter_set_quality", "quality"), SNAPSHOT_METHOD(positional_soft_shadow_filter_set_quality)); // komm64
+	ClassDB::bind_method(D_METHOD("directional_soft_shadow_filter_set_quality", "quality"), SNAPSHOT_METHOD(directional_soft_shadow_filter_set_quality)); // komm64
+	ClassDB::bind_method(D_METHOD("directional_shadow_atlas_set_size", "size", "is_16bits"), SNAPSHOT_METHOD(directional_shadow_atlas_set_size)); // komm64
 
 	BIND_ENUM_CONSTANT(RSE::SHADOW_QUALITY_HARD);
 	BIND_ENUM_CONSTANT(RSE::SHADOW_QUALITY_SOFT_VERY_LOW);
@@ -2645,7 +2660,7 @@ void RenderingServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("decal_set_fade", "decal", "above", "below"), &RenderingServer::decal_set_fade);
 	ClassDB::bind_method(D_METHOD("decal_set_normal_fade", "decal", "fade"), &RenderingServer::decal_set_normal_fade);
 
-	ClassDB::bind_method(D_METHOD("decals_set_filter", "filter"), &RenderingServer::decals_set_filter);
+	ClassDB::bind_method(D_METHOD("decals_set_filter", "filter"), SNAPSHOT_METHOD(decals_set_filter)); // komm64
 
 	BIND_ENUM_CONSTANT(RSE::DECAL_TEXTURE_ALBEDO);
 	BIND_ENUM_CONSTANT(RSE::DECAL_TEXTURE_NORMAL);
@@ -2662,7 +2677,7 @@ void RenderingServer::_bind_methods() {
 
 	/* GI API (affects VoxelGI and SDFGI) */
 
-	ClassDB::bind_method(D_METHOD("gi_set_use_half_resolution", "half_resolution"), &RenderingServer::gi_set_use_half_resolution);
+	ClassDB::bind_method(D_METHOD("gi_set_use_half_resolution", "half_resolution"), SNAPSHOT_METHOD(gi_set_use_half_resolution)); // komm64
 
 	/* VOXEL GI API */
 
@@ -2684,7 +2699,7 @@ void RenderingServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("voxel_gi_set_interior", "voxel_gi", "enable"), &RenderingServer::voxel_gi_set_interior);
 	ClassDB::bind_method(D_METHOD("voxel_gi_set_use_two_bounces", "voxel_gi", "enable"), &RenderingServer::voxel_gi_set_use_two_bounces);
 
-	ClassDB::bind_method(D_METHOD("voxel_gi_set_quality", "quality"), &RenderingServer::voxel_gi_set_quality);
+	ClassDB::bind_method(D_METHOD("voxel_gi_set_quality", "quality"), SNAPSHOT_METHOD(voxel_gi_set_quality)); // komm64
 
 	BIND_ENUM_CONSTANT(RSE::VOXEL_GI_QUALITY_LOW);
 	BIND_ENUM_CONSTANT(RSE::VOXEL_GI_QUALITY_HIGH);
@@ -2702,7 +2717,7 @@ void RenderingServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("lightmap_get_probe_capture_bsp_tree", "lightmap"), &RenderingServer::lightmap_get_probe_capture_bsp_tree);
 	ClassDB::bind_method(D_METHOD("lightmap_set_baked_exposure_normalization", "lightmap", "baked_exposure"), &RenderingServer::lightmap_set_baked_exposure_normalization);
 
-	ClassDB::bind_method(D_METHOD("lightmap_set_probe_capture_update_speed", "speed"), &RenderingServer::lightmap_set_probe_capture_update_speed);
+	ClassDB::bind_method(D_METHOD("lightmap_set_probe_capture_update_speed", "speed"), SNAPSHOT_METHOD(lightmap_set_probe_capture_update_speed)); // komm64
 
 	/* PARTICLES API */
 
@@ -2900,8 +2915,8 @@ void RenderingServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("viewport_set_use_taa", "viewport", "enable"), &RenderingServer::viewport_set_use_taa);
 	ClassDB::bind_method(D_METHOD("viewport_set_use_debanding", "viewport", "enable"), &RenderingServer::viewport_set_use_debanding);
 	ClassDB::bind_method(D_METHOD("viewport_set_use_occlusion_culling", "viewport", "enable"), &RenderingServer::viewport_set_use_occlusion_culling);
-	ClassDB::bind_method(D_METHOD("viewport_set_occlusion_rays_per_thread", "rays_per_thread"), &RenderingServer::viewport_set_occlusion_rays_per_thread);
-	ClassDB::bind_method(D_METHOD("viewport_set_occlusion_culling_build_quality", "quality"), &RenderingServer::viewport_set_occlusion_culling_build_quality);
+	ClassDB::bind_method(D_METHOD("viewport_set_occlusion_rays_per_thread", "rays_per_thread"), SNAPSHOT_METHOD(viewport_set_occlusion_rays_per_thread)); // komm64
+	ClassDB::bind_method(D_METHOD("viewport_set_occlusion_culling_build_quality", "quality"), SNAPSHOT_METHOD(viewport_set_occlusion_culling_build_quality)); // komm64
 
 	ClassDB::bind_method(D_METHOD("viewport_get_render_info", "viewport", "type", "info"), &RenderingServer::viewport_get_render_info);
 	ClassDB::bind_method(D_METHOD("viewport_set_debug_draw", "viewport", "draw"), &RenderingServer::viewport_set_debug_draw);
@@ -3081,22 +3096,22 @@ void RenderingServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("environment_set_sdfgi", "env", "enable", "cascades", "min_cell_size", "y_scale", "use_occlusion", "bounce_feedback", "read_sky", "energy", "normal_bias", "probe_bias"), &RenderingServer::environment_set_sdfgi);
 	ClassDB::bind_method(D_METHOD("environment_set_volumetric_fog", "env", "enable", "density", "albedo", "emission", "emission_energy", "anisotropy", "length", "detail_spread", "gi_inject", "temporal_reprojection", "temporal_reprojection_amount", "ambient_inject", "sky_affect"), &RenderingServer::environment_set_volumetric_fog);
 
-	ClassDB::bind_method(D_METHOD("environment_glow_set_use_bicubic_upscale", "enable"), &RenderingServer::environment_glow_set_use_bicubic_upscale);
-	ClassDB::bind_method(D_METHOD("environment_set_ssr_half_size", "half_size"), &RenderingServer::environment_set_ssr_half_size);
-	ClassDB::bind_method(D_METHOD("environment_set_ssr_roughness_quality", "quality"), &RenderingServer::environment_set_ssr_roughness_quality);
-	ClassDB::bind_method(D_METHOD("environment_set_ssao_quality", "quality", "half_size", "adaptive_target", "blur_passes", "fadeout_from", "fadeout_to"), &RenderingServer::environment_set_ssao_quality);
-	ClassDB::bind_method(D_METHOD("environment_set_ssil_quality", "quality", "half_size", "adaptive_target", "blur_passes", "fadeout_from", "fadeout_to"), &RenderingServer::environment_set_ssil_quality);
-	ClassDB::bind_method(D_METHOD("environment_set_sdfgi_ray_count", "ray_count"), &RenderingServer::environment_set_sdfgi_ray_count);
-	ClassDB::bind_method(D_METHOD("environment_set_sdfgi_frames_to_converge", "frames"), &RenderingServer::environment_set_sdfgi_frames_to_converge);
-	ClassDB::bind_method(D_METHOD("environment_set_sdfgi_frames_to_update_light", "frames"), &RenderingServer::environment_set_sdfgi_frames_to_update_light);
-	ClassDB::bind_method(D_METHOD("environment_set_volumetric_fog_volume_size", "size", "depth"), &RenderingServer::environment_set_volumetric_fog_volume_size);
-	ClassDB::bind_method(D_METHOD("environment_set_volumetric_fog_filter_active", "active"), &RenderingServer::environment_set_volumetric_fog_filter_active);
+	ClassDB::bind_method(D_METHOD("environment_glow_set_use_bicubic_upscale", "enable"), SNAPSHOT_METHOD(environment_glow_set_use_bicubic_upscale)); // komm64
+	ClassDB::bind_method(D_METHOD("environment_set_ssr_half_size", "half_size"), SNAPSHOT_METHOD(environment_set_ssr_half_size)); // komm64
+	ClassDB::bind_method(D_METHOD("environment_set_ssr_roughness_quality", "quality"), SNAPSHOT_METHOD(environment_set_ssr_roughness_quality)); // komm64
+	ClassDB::bind_method(D_METHOD("environment_set_ssao_quality", "quality", "half_size", "adaptive_target", "blur_passes", "fadeout_from", "fadeout_to"), SNAPSHOT_METHOD(environment_set_ssao_quality)); // komm64
+	ClassDB::bind_method(D_METHOD("environment_set_ssil_quality", "quality", "half_size", "adaptive_target", "blur_passes", "fadeout_from", "fadeout_to"), SNAPSHOT_METHOD(environment_set_ssil_quality)); // komm64
+	ClassDB::bind_method(D_METHOD("environment_set_sdfgi_ray_count", "ray_count"), SNAPSHOT_METHOD(environment_set_sdfgi_ray_count)); // komm64
+	ClassDB::bind_method(D_METHOD("environment_set_sdfgi_frames_to_converge", "frames"), SNAPSHOT_METHOD(environment_set_sdfgi_frames_to_converge)); // komm64
+	ClassDB::bind_method(D_METHOD("environment_set_sdfgi_frames_to_update_light", "frames"), SNAPSHOT_METHOD(environment_set_sdfgi_frames_to_update_light)); // komm64
+	ClassDB::bind_method(D_METHOD("environment_set_volumetric_fog_volume_size", "size", "depth"), SNAPSHOT_METHOD(environment_set_volumetric_fog_volume_size)); // komm64
+	ClassDB::bind_method(D_METHOD("environment_set_volumetric_fog_filter_active", "active"), SNAPSHOT_METHOD(environment_set_volumetric_fog_filter_active)); // komm64
 
 	ClassDB::bind_method(D_METHOD("environment_bake_panorama", "environment", "bake_irradiance", "size"), &RenderingServer::environment_bake_panorama);
 
-	ClassDB::bind_method(D_METHOD("screen_space_roughness_limiter_set_active", "enable", "amount", "limit"), &RenderingServer::screen_space_roughness_limiter_set_active);
-	ClassDB::bind_method(D_METHOD("sub_surface_scattering_set_quality", "quality"), &RenderingServer::sub_surface_scattering_set_quality);
-	ClassDB::bind_method(D_METHOD("sub_surface_scattering_set_scale", "scale", "depth_scale"), &RenderingServer::sub_surface_scattering_set_scale);
+	ClassDB::bind_method(D_METHOD("screen_space_roughness_limiter_set_active", "enable", "amount", "limit"), SNAPSHOT_METHOD(screen_space_roughness_limiter_set_active)); // komm64
+	ClassDB::bind_method(D_METHOD("sub_surface_scattering_set_quality", "quality"), SNAPSHOT_METHOD(sub_surface_scattering_set_quality)); // komm64
+	ClassDB::bind_method(D_METHOD("sub_surface_scattering_set_scale", "scale", "depth_scale"), SNAPSHOT_METHOD(sub_surface_scattering_set_scale)); // komm64
 
 	BIND_ENUM_CONSTANT(RSE::ENV_BG_CLEAR_COLOR);
 	BIND_ENUM_CONSTANT(RSE::ENV_BG_COLOR);
@@ -3184,8 +3199,8 @@ void RenderingServer::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("camera_attributes_create"), &RenderingServer::camera_attributes_create);
 
-	ClassDB::bind_method(D_METHOD("camera_attributes_set_dof_blur_quality", "quality", "use_jitter"), &RenderingServer::camera_attributes_set_dof_blur_quality);
-	ClassDB::bind_method(D_METHOD("camera_attributes_set_dof_blur_bokeh_shape", "shape"), &RenderingServer::camera_attributes_set_dof_blur_bokeh_shape);
+	ClassDB::bind_method(D_METHOD("camera_attributes_set_dof_blur_quality", "quality", "use_jitter"), SNAPSHOT_METHOD(camera_attributes_set_dof_blur_quality)); // komm64
+	ClassDB::bind_method(D_METHOD("camera_attributes_set_dof_blur_bokeh_shape", "shape"), SNAPSHOT_METHOD(camera_attributes_set_dof_blur_bokeh_shape)); // komm64
 
 	ClassDB::bind_method(D_METHOD("camera_attributes_set_dof_blur", "camera_attributes", "far_enable", "far_distance", "far_transition", "near_enable", "near_distance", "near_transition", "amount"), &RenderingServer::camera_attributes_set_dof_blur);
 	ClassDB::bind_method(D_METHOD("camera_attributes_set_exposure", "camera_attributes", "multiplier", "normalization"), &RenderingServer::camera_attributes_set_exposure);
@@ -3296,7 +3311,7 @@ void RenderingServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("canvas_set_item_mirroring", "canvas", "item", "mirroring"), &RenderingServer::canvas_set_item_mirroring);
 	ClassDB::bind_method(D_METHOD("canvas_set_item_repeat", "item", "repeat_size", "repeat_times"), &RenderingServer::canvas_set_item_repeat);
 	ClassDB::bind_method(D_METHOD("canvas_set_modulate", "canvas", "color"), &RenderingServer::canvas_set_modulate);
-	ClassDB::bind_method(D_METHOD("canvas_set_disable_scale", "disable"), &RenderingServer::canvas_set_disable_scale);
+	ClassDB::bind_method(D_METHOD("canvas_set_disable_scale", "disable"), SNAPSHOT_METHOD(canvas_set_disable_scale)); // komm64
 
 	/* CANVAS TEXTURE */
 
@@ -3455,7 +3470,7 @@ void RenderingServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("canvas_occluder_polygon_set_shape", "occluder_polygon", "shape", "closed"), &RenderingServer::canvas_occluder_polygon_set_shape);
 	ClassDB::bind_method(D_METHOD("canvas_occluder_polygon_set_cull_mode", "occluder_polygon", "mode"), &RenderingServer::canvas_occluder_polygon_set_cull_mode);
 
-	ClassDB::bind_method(D_METHOD("canvas_set_shadow_texture_size", "size"), &RenderingServer::canvas_set_shadow_texture_size);
+	ClassDB::bind_method(D_METHOD("canvas_set_shadow_texture_size", "size"), SNAPSHOT_METHOD(canvas_set_shadow_texture_size)); // komm64
 
 	BIND_ENUM_CONSTANT(RSE::CANVAS_OCCLUDER_POLYGON_CULL_DISABLED);
 	BIND_ENUM_CONSTANT(RSE::CANVAS_OCCLUDER_POLYGON_CULL_CLOCKWISE);
@@ -3533,7 +3548,7 @@ void RenderingServer::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_default_clear_color", "color"), &RenderingServer::set_default_clear_color);
 
 	ClassDB::bind_method(D_METHOD("has_os_feature", "feature"), &RenderingServer::has_os_feature);
-	ClassDB::bind_method(D_METHOD("set_debug_generate_wireframes", "generate"), &RenderingServer::set_debug_generate_wireframes);
+	ClassDB::bind_method(D_METHOD("set_debug_generate_wireframes", "generate"), SNAPSHOT_METHOD(set_debug_generate_wireframes)); // komm64
 
 	ClassDB::bind_method(D_METHOD("is_render_loop_enabled"), &RenderingServer::is_render_loop_enabled);
 	ClassDB::bind_method(D_METHOD("set_render_loop_enabled", "enabled"), &RenderingServer::set_render_loop_enabled);
@@ -3588,6 +3603,8 @@ void RenderingServer::_bind_methods() {
 	BIND_ENUM_CONSTANT(RSE::FEATURE_MULTITHREADED);
 #endif
 }
+
+#undef SNAPSHOT_METHOD // komm64
 
 void RenderingServer::mesh_add_surface_from_mesh_data(RID p_mesh, const Geometry3D::MeshData &p_mesh_data) {
 	Vector<Vector3> vertices;

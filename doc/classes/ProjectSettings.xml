@@ -270,6 +270,19 @@
 				This can also be used to erase custom project settings. To do this change the setting value to [code]null[/code].
 			</description>
 		</method>
+		<method name="snapshot_get_changes" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns the settings the running game has changed since it started, by name, with their values now ([code]null[/code] for a removed one). Always empty in the editor. Part of the k64 snapshot API.
+			</description>
+		</method>
+		<method name="snapshot_set_changes">
+			<return type="void" />
+			<param index="0" name="changes" type="Dictionary" />
+			<description>
+				Brings the settings to the state [method snapshot_get_changes] returned: those in [param changes] get their value, any other the game has changed gets back the one it started with. Emits [signal settings_changed] before it returns.
+			</description>
+		</method>
 	</methods>
 	<members>
 		<member name="accessibility/general/accessibility_driver" type="String" setter="" getter="" default="&quot;accesskit&quot;">

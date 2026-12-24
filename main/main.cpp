@@ -4491,6 +4491,10 @@ int Main::start() {
 	OS::get_singleton()->set_main_loop(main_loop);
 
 	SceneTree *sml = Object::cast_to<SceneTree>(main_loop);
+	// komm64: A custom --script main loop skips SceneTree autoloads.
+	if (!sml && !script.is_empty() && !project_manager && !editor) {
+		ProjectSettings::get_singleton()->snapshot_track_changes();
+	}
 	if (sml) {
 #ifdef DEBUG_ENABLED
 		if (debug_collisions) {
@@ -4552,6 +4556,7 @@ int Main::start() {
 		if (!project_manager && !editor) { // game
 			if (!game_path.is_empty() || !script.is_empty()) {
 				//autoload
+				ProjectSettings::get_singleton()->snapshot_track_changes(); // komm64
 				OS::get_singleton()->benchmark_begin_measure("Startup", "Load Autoloads");
 				HashMap<StringName, ProjectSettings::AutoloadInfo> autoloads(ProjectSettings::get_singleton()->get_autoload_list());
 
@@ -5402,6 +5407,7 @@ void Main::cleanup(bool p_force) {
 
 	//clear global shader variables before scene and other graphics stuff are deinitialized.
 	rendering_server->global_shader_parameters_clear();
+	display_server->snapshot_clear_cursors(); // komm64: Textures must go before RenderingServer.
 
 	// Release bus effects before GDExtensions unload (AudioServer::finish() runs after).
 	if (audio_server) {
