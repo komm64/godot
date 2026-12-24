@@ -31,6 +31,7 @@
 #pragma once
 
 #include "core/io/image.h"
+#include "core/os/mutex.h" // komm64
 #include "core/templates/rid.h"
 #include "core/variant/typed_array.h"
 #include "core/variant/variant.h"
@@ -65,6 +66,24 @@ class RenderingServer : public Object {
 	GDCLASS(RenderingServer, Object);
 
 	static RenderingServer *singleton;
+
+	// komm64: Remember script calls to settings without getters.
+	mutable Mutex snapshot_mutex;
+	Dictionary snapshot_settings;
+
+	template <typename Name, auto M, typename... P>
+	void _snapshot_noted(P... p_args) {
+		{
+			MutexLock lock(snapshot_mutex);
+			snapshot_settings[Name::get()] = Array{ p_args... };
+		}
+		(this->*M)(p_args...);
+	}
+
+	template <typename Name, auto M, typename... P>
+	static auto _snapshot_method(void (RenderingServer::*)(P...)) {
+		return &RenderingServer::_snapshot_noted<Name, M, P...>;
+	}
 
 	int mm_policy = 0;
 	bool render_loop_enabled = true;
@@ -943,6 +962,7 @@ public:
 	virtual void global_shader_parameter_add(const StringName &p_name, RSE::GlobalShaderParameterType p_type, const Variant &p_value) = 0;
 	virtual void global_shader_parameter_remove(const StringName &p_name) = 0;
 	virtual Vector<StringName> global_shader_parameter_get_list() const = 0;
+	Dictionary snapshot_get_settings() const; // komm64
 	virtual Dictionary snapshot_get_global_shader_parameters() const = 0; // komm64
 
 	virtual void global_shader_parameter_set(const StringName &p_name, const Variant &p_value) = 0;

@@ -197,6 +197,7 @@ void Input::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("snapshot_set_actions", "actions"), &Input::snapshot_set_actions); // komm64
 	ClassDB::bind_method(D_METHOD("snapshot_get_pending_events"), &Input::snapshot_get_pending_events); // komm64
 	ClassDB::bind_method(D_METHOD("snapshot_set_pending_events", "events"), &Input::snapshot_set_pending_events); // komm64
+	ClassDB::bind_method(D_METHOD("snapshot_get_default_cursor_shape"), &Input::get_default_cursor_shape); // komm64
 	ClassDB::bind_method(D_METHOD("set_default_cursor_shape", "shape"), &Input::set_default_cursor_shape, DEFVAL(CURSOR_ARROW));
 	ClassDB::bind_method(D_METHOD("get_current_cursor_shape"), &Input::get_current_cursor_shape);
 	ClassDB::bind_method(D_METHOD("set_custom_mouse_cursor", "image", "shape", "hotspot"), &Input::set_custom_mouse_cursor, DEFVAL(CURSOR_ARROW), DEFVAL(Vector2()));

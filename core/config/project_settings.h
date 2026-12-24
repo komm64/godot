@@ -98,6 +98,8 @@ protected:
 	int last_builtin_order = 0;
 	uint64_t last_save_time = 0;
 
+	bool snapshot_tracking = false; // komm64
+	HashMap<StringName, Variant> snapshot_originals; // komm64
 	RBMap<StringName, VariantContainer> props; // NOTE: Key order is used e.g. in the save_custom method.
 	String resource_path;
 	HashMap<StringName, PropertyInfo> custom_prop_info;
@@ -165,6 +167,9 @@ public:
 #endif
 
 	void set_setting(const String &p_setting, const Variant &p_value);
+	void snapshot_track_changes(); // komm64
+	Dictionary snapshot_get_changes() const; // komm64
+	void snapshot_set_changes(const Dictionary &p_changes); // komm64
 	Variant get_setting(const String &p_setting, const Variant &p_default_value = Variant()) const;
 	TypedArray<Dictionary> get_global_class_list();
 	void refresh_global_class_list();

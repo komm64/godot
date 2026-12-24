@@ -63,6 +63,8 @@ class DisplayServer : public Object {
 	GDCLASS(DisplayServer, Object)
 
 	static DisplayServer *singleton;
+	Dictionary snapshot_cursors; // komm64
+	void _snapshot_cursor_set_custom_image(const Ref<Resource> &p_cursor, DisplayServerEnums::CursorShape p_shape, const Vector2 &p_hotspot); // komm64
 
 public:
 	_FORCE_INLINE_ static DisplayServer *get_singleton() {
@@ -262,6 +264,7 @@ public:
 
 	virtual void cursor_set_shape(DisplayServerEnums::CursorShape p_shape);
 	virtual DisplayServerEnums::CursorShape cursor_get_shape() const;
+	Dictionary snapshot_get_cursors() const; // komm64
 	virtual void cursor_set_custom_image(const Ref<Resource> &p_cursor, DisplayServerEnums::CursorShape p_shape = DisplayServerEnums::CURSOR_ARROW, const Vector2 &p_hotspot = Vector2());
 
 	/* KEYBOARD */

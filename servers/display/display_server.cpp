@@ -1147,6 +1147,20 @@ DisplayServerEnums::CursorShape DisplayServer::cursor_get_shape() const {
 	return DisplayServerEnums::CURSOR_ARROW;
 }
 
+// komm64: Remember custom cursors set through either script API.
+void DisplayServer::_snapshot_cursor_set_custom_image(const Ref<Resource> &p_cursor, DisplayServerEnums::CursorShape p_shape, const Vector2 &p_hotspot) {
+	if (p_cursor.is_valid()) {
+		snapshot_cursors[int(p_shape)] = Array{ p_cursor, p_hotspot };
+	} else {
+		snapshot_cursors.erase(int(p_shape));
+	}
+	cursor_set_custom_image(p_cursor, p_shape, p_hotspot);
+}
+
+Dictionary DisplayServer::snapshot_get_cursors() const {
+	return snapshot_cursors.duplicate(true);
+}
+
 void DisplayServer::cursor_set_custom_image(const Ref<Resource> &p_cursor, DisplayServerEnums::CursorShape p_shape, const Vector2 &p_hotspot) {
 	WARN_PRINT("Custom cursor shape not supported by this display server.");
 }
@@ -1674,7 +1688,8 @@ void DisplayServer::_bind_methods() {
 
 	ClassDB::bind_method(D_METHOD("cursor_set_shape", "shape"), &DisplayServer::cursor_set_shape);
 	ClassDB::bind_method(D_METHOD("cursor_get_shape"), &DisplayServer::cursor_get_shape);
-	ClassDB::bind_method(D_METHOD("cursor_set_custom_image", "cursor", "shape", "hotspot"), &DisplayServer::cursor_set_custom_image, DEFVAL(DisplayServerEnums::CURSOR_ARROW), DEFVAL(Vector2()));
+	ClassDB::bind_method(D_METHOD("snapshot_get_cursors"), &DisplayServer::snapshot_get_cursors); // komm64
+	ClassDB::bind_method(D_METHOD("cursor_set_custom_image", "cursor", "shape", "hotspot"), &DisplayServer::_snapshot_cursor_set_custom_image, DEFVAL(DisplayServerEnums::CURSOR_ARROW), DEFVAL(Vector2())); // komm64
 
 	ClassDB::bind_method(D_METHOD("get_swap_cancel_ok"), &DisplayServer::get_swap_cancel_ok);
 
@@ -2086,7 +2101,7 @@ InputClassEnums::CursorShape DisplayServer::_input_get_current_cursor_shape() {
 }
 
 void DisplayServer::_input_set_custom_mouse_cursor_func(const Ref<Resource> &p_image, InputClassEnums::CursorShape p_shape, const Vector2 &p_hotspot) {
-	singleton->cursor_set_custom_image(p_image, (DisplayServerEnums::CursorShape)p_shape, p_hotspot);
+	singleton->_snapshot_cursor_set_custom_image(p_image, (DisplayServerEnums::CursorShape)p_shape, p_hotspot); // komm64
 }
 
 bool DisplayServer::is_rendering_device_supported() {
