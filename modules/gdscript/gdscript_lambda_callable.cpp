@@ -152,7 +152,8 @@ void GDScriptLambdaCallable::call(const Variant **p_arguments, int p_argcount, V
 
 const GDScriptLambdaCallable *GDScriptLambdaCallable::from_callable(const Callable &p_callable) {
 	const CallableCustom *custom = p_callable.is_custom() ? p_callable.get_custom() : nullptr;
-	return custom != nullptr && custom->get_compare_equal_func() == compare_equal ? static_cast<const GDScriptLambdaCallable *>(custom) : nullptr;
+	// Not by get_compare_equal_func(): release builds fold functions with the same body into one address.
+	return dynamic_cast<const GDScriptLambdaCallable *>(custom);
 }
 
 GDScriptLambdaCallable::GDScriptLambdaCallable(Ref<GDScript> p_script, GDScriptFunction *p_function, const Vector<Variant> &p_captures) :
@@ -289,7 +290,8 @@ void GDScriptLambdaSelfCallable::call(const Variant **p_arguments, int p_argcoun
 
 const GDScriptLambdaSelfCallable *GDScriptLambdaSelfCallable::from_callable(const Callable &p_callable) {
 	const CallableCustom *custom = p_callable.is_custom() ? p_callable.get_custom() : nullptr;
-	return custom != nullptr && custom->get_compare_equal_func() == compare_equal ? static_cast<const GDScriptLambdaSelfCallable *>(custom) : nullptr;
+	// Not by get_compare_equal_func(): release builds fold functions with the same body into one address.
+	return dynamic_cast<const GDScriptLambdaSelfCallable *>(custom);
 }
 
 GDScriptLambdaSelfCallable::GDScriptLambdaSelfCallable(Ref<RefCounted> p_self, GDScriptFunction *p_function, const Vector<Variant> &p_captures) :
