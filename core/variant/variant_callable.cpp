@@ -60,10 +60,11 @@ bool VariantCallable::snapshot_get(const Callable &p_callable, Variant &r_varian
 	// Unwrap bound arguments to reach the underlying callable.
 	const Callable *base = p_callable.get_base_comparator();
 	const CallableCustom *custom = base->is_custom() ? base->get_custom() : nullptr;
-	if (custom == nullptr || custom->get_compare_equal_func() != compare_equal) {
+	// Not by get_compare_equal_func(): release builds fold functions with the same body into one address.
+	const VariantCallable *vc = dynamic_cast<const VariantCallable *>(custom);
+	if (vc == nullptr) {
 		return false;
 	}
-	const VariantCallable *vc = static_cast<const VariantCallable *>(custom);
 	r_variant = vc->variant;
 	r_method = vc->method;
 	return true;

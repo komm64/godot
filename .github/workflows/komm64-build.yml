@@ -226,6 +226,82 @@ jobs:
           fi
           echo "Shader compile gate PASS"
 
+      # Only a built template can show what the release linker does: it folds
+      # functions with the same body into one address, so a type test by address
+      # takes one kind of callable for another (#147). A template opens the
+      # project.godot next to it.
+      - name: Callable gate
+        if: matrix.target != 'editor'
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -eo pipefail
+          mkdir callable_gate
+          cp out/*.exe callable_gate/
+          cd callable_gate
+          cat > project.godot <<'EOF'
+          config_version=5
+
+          [application]
+
+          config/name="callable-gate"
+          run/main_scene="res://main.tscn"
+          EOF
+          cat > main.tscn <<'EOF'
+          [gd_scene load_steps=2 format=3]
+
+          [ext_resource type="Script" path="res://main.gd" id="1"]
+
+          [node name="Main" type="Node"]
+          script = ExtResource("1")
+          EOF
+          cat > main.gd <<'EOF'
+          extends Node
+
+          var member := 7
+
+
+          @rpc func remote() -> void:
+          	pass
+
+
+          static func fixed() -> void:
+          	pass
+
+
+          func _ready() -> void:
+          	var captured := "text"
+          	var plain := func() -> void: print(captured)
+          	var with_self := func() -> void: print(member, captured)
+          	# Each callable, its lambda captures and its built-in value.
+          	var cases := {
+          		"lambda": [plain, ["text"], []],
+          		"lambda with self": [with_self, ["text"], []],
+          		"bound lambda": [with_self.bind(1), ["text"], []],
+          		"unbound lambda": [with_self.unbind(1), ["text"], []],
+          		"value method": ["text".length, null, ["text", &"length"]],
+          		"bound value method": ["text".repeat.bind(2), null, ["text", &"repeat"]],
+          		"utility": [absf, null, []],
+          		"GDScript utility": [len, null, []],
+          		"rpc method": [remote, null, []],
+          		"node method": [queue_free, null, []],
+          		"static method": [fixed, null, []],
+          		"empty": [Callable(), null, []],
+          	}
+          	var ok := true
+          	for title: String in cases:
+          		print(title)
+          		var case: Array = cases[title]
+          		var got := [GDScript.snapshot_get_lambda(case[0]).get("captures"), Engine.snapshot_get_callable_value(case[0])]
+          		if got != [case[1], case[2]]:
+          			print("  wrong: ", got)
+          			ok = false
+          	print("callables PASS" if ok else "callables FAIL")
+          	get_tree().quit()
+          EOF
+          ./windows_*_x86_64_console.exe --headless 2>&1 | tee run.log || true
+          grep -q "callables PASS" run.log || { echo "::error::Callable gate FAILED"; exit 1; }
+
   release:
     needs: build
     if: startsWith(github.ref, 'refs/tags/')
