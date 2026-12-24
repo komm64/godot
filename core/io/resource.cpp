@@ -268,7 +268,7 @@ void Resource::reload_from_file() {
 		return;
 	}
 
-	Ref<Resource> s = ResourceLoader::load(ResourceLoader::path_remap(path), get_class(), ResourceFormatLoader::CACHE_MODE_IGNORE);
+	Ref<Resource> s = ResourceLoader::load(path, get_class(), ResourceFormatLoader::CACHE_MODE_IGNORE);
 
 	if (s.is_null()) {
 		return;

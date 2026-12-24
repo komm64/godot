@@ -2484,7 +2484,7 @@ void PackedScene::reload_from_file() {
 		return;
 	}
 
-	Ref<PackedScene> s = ResourceLoader::load(ResourceLoader::path_remap(path), get_class(), ResourceFormatLoader::CACHE_MODE_IGNORE);
+	Ref<PackedScene> s = ResourceLoader::load(path, get_class(), ResourceFormatLoader::CACHE_MODE_IGNORE);
 	if (s.is_null()) {
 		return;
 	}
