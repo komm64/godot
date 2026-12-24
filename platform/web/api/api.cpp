@@ -67,6 +67,8 @@ void JavaScriptBridge::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("create_callback", "callable"), &JavaScriptBridge::create_callback);
 	ClassDB::bind_method(D_METHOD("is_js_buffer", "javascript_object"), &JavaScriptBridge::is_js_buffer);
 	ClassDB::bind_method(D_METHOD("js_buffer_to_packed_byte_array", "javascript_buffer"), &JavaScriptBridge::js_buffer_to_packed_byte_array);
+	ClassDB::bind_method(D_METHOD("snapshot_get_object_source", "javascript_object"), &JavaScriptBridge::snapshot_get_object_source);
+	ClassDB::bind_method(D_METHOD("snapshot_set_callback", "javascript_callback", "callable"), &JavaScriptBridge::snapshot_set_callback);
 	{
 		MethodInfo mi;
 		mi.name = "create_object";
@@ -100,6 +102,13 @@ bool JavaScriptBridge::is_js_buffer(Ref<JavaScriptObject> p_js_obj) {
 
 PackedByteArray JavaScriptBridge::js_buffer_to_packed_byte_array(Ref<JavaScriptObject> p_js_obj) {
 	return PackedByteArray();
+}
+
+Variant JavaScriptBridge::snapshot_get_object_source(Ref<JavaScriptObject> p_js_obj) {
+	return Variant();
+}
+
+void JavaScriptBridge::snapshot_set_callback(Ref<JavaScriptObject> p_js_obj, const Callable &p_callable) {
 }
 
 Variant JavaScriptBridge::_create_object_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error) {
