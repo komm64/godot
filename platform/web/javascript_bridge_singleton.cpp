@@ -74,6 +74,8 @@ private:
 	friend class JavaScriptBridge;
 
 	int _js_id = 0;
+	String _interface; // The name get_interface() was given.
+	bool _is_callback = false;
 	Callable _callable;
 
 	WASM_EXPORT static int _variant2js(const void **p_args, int p_pos, godot_js_wrapper_ex *r_val, void **p_lock);
@@ -295,6 +297,7 @@ void JavaScriptObjectImpl::_callback(const JavaScriptObjectImpl *obj, Variant ar
 
 Ref<JavaScriptObject> JavaScriptBridge::create_callback(const Callable &p_callable) {
 	Ref<JavaScriptObjectImpl> out = memnew(JavaScriptObjectImpl);
+	out->_is_callback = true;
 	out->_callable = p_callable;
 	out->_js_id = godot_js_wrapper_create_cb(out.ptr(), JavaScriptObjectImpl::callback);
 	return out;
@@ -303,7 +306,25 @@ Ref<JavaScriptObject> JavaScriptBridge::create_callback(const Callable &p_callab
 Ref<JavaScriptObject> JavaScriptBridge::get_interface(const String &p_interface) {
 	int js_id = godot_js_wrapper_interface_get(p_interface.utf8().get_data());
 	ERR_FAIL_COND_V_MSG(!js_id, Ref<JavaScriptObject>(), "No interface '" + p_interface + "' registered.");
-	return Ref<JavaScriptObject>(memnew(JavaScriptObjectImpl(js_id)));
+	Ref<JavaScriptObjectImpl> out = memnew(JavaScriptObjectImpl(js_id));
+	out->_interface = p_interface;
+	return out;
+}
+
+Variant JavaScriptBridge::snapshot_get_object_source(Ref<JavaScriptObject> p_js_obj) {
+	Ref<JavaScriptObjectImpl> obj = p_js_obj;
+	ERR_FAIL_COND_V(obj.is_null(), Variant());
+	if (obj->_is_callback) {
+		return obj->_callable;
+	}
+	return obj->_interface.is_empty() ? Variant() : Variant(obj->_interface);
+}
+
+void JavaScriptBridge::snapshot_set_callback(Ref<JavaScriptObject> p_js_obj, const Callable &p_callable) {
+	Ref<JavaScriptObjectImpl> obj = p_js_obj;
+	ERR_FAIL_COND(obj.is_null());
+	ERR_FAIL_COND_MSG(!obj->_is_callback, "The JavaScript object is not a callback.");
+	obj->_callable = p_callable;
 }
 
 Variant JavaScriptBridge::_create_object_bind(const Variant **p_args, int p_argcount, Callable::CallError &r_error) {

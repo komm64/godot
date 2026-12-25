@@ -90,6 +90,21 @@
 				[b]Note:[/b] Only relevant when exported as a Progressive Web App and [method pwa_needs_update] returns [code]true[/code].
 			</description>
 		</method>
+		<method name="snapshot_get_object_source">
+			<return type="Variant" />
+			<param index="0" name="javascript_object" type="JavaScriptObject" />
+			<description>
+				Returns what makes [param javascript_object] again: the name [method get_interface] was given, the [Callable] a callback of [method create_callback] calls, or [code]null[/code] for an object that came from the page itself. For saving a variable that holds one: every method called on a [JavaScriptObject] goes to the page, so it cannot be asked.
+			</description>
+		</method>
+		<method name="snapshot_set_callback">
+			<return type="void" />
+			<param index="0" name="javascript_callback" type="JavaScriptObject" />
+			<param index="1" name="callable" type="Callable" />
+			<description>
+				Makes [param javascript_callback], which [method create_callback] made, call [param callable] from now on. What the page has registered it with stays as it is. For loading a saved game into a page that still holds the callback.
+			</description>
+		</method>
 	</methods>
 	<signals>
 		<signal name="pwa_update_available">
