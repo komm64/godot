@@ -259,6 +259,7 @@ Dictionary AudioStreamPlaybackOggVorbis::snapshot_get_state() const {
 
 // komm64
 Error AudioStreamPlaybackOggVorbis::snapshot_set_state(const Dictionary &p_state) {
+	ERR_FAIL_COND_V_MSG(!ready, ERR_UNCONFIGURED, "The playback was made without its stream, see AudioStream.snapshot_instantiate_playback(). If StateShot made it, it is older than this engine: update it.");
 	AudioStreamPlaybackResampled::snapshot_set_state(p_state);
 	loops = p_state.get("loops", 0);
 	_snapshot_unpack_frames(p_state.get("loop_fade", PackedVector2Array()), loop_fade, FADE_SIZE);
