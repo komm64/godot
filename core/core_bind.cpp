@@ -148,6 +148,29 @@ Vector<String> ResourceLoader::list_directory(const String &p_directory) {
 	return ::ResourceLoader::list_directory(p_directory);
 }
 
+// The loads asked for with load_threaded_request() that load_threaded_get() has
+// not collected yet, with the arguments that ask for them again.
+TypedArray<Dictionary> ResourceLoader::snapshot_get_threaded_requests() {
+	MutexLock lock(::ResourceLoader::thread_load_mutex);
+	TypedArray<Dictionary> out;
+	for (const KeyValue<String, ::ResourceLoader::LoadToken *> &E : ::ResourceLoader::user_load_tokens) {
+		const ::ResourceLoader::ThreadLoadTask *task = E.value->task_if_unregistered;
+		if (!task) {
+			task = ::ResourceLoader::thread_load_tasks.getptr(E.value->local_path);
+		}
+		ERR_CONTINUE(!task);
+		Dictionary request;
+		request["path"] = E.key;
+		request["type_hint"] = task->type_hint;
+		request["use_sub_threads"] = task->use_sub_threads;
+		request["cache_mode"] = task->cache_mode;
+		request["count"] = E.value->user_rc;
+		request["completed"] = task->status != ::ResourceLoader::THREAD_LOAD_IN_PROGRESS;
+		out.push_back(request);
+	}
+	return out;
+}
+
 void ResourceLoader::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("load_threaded_request", "path", "type_hint", "use_sub_threads", "cache_mode"), &ResourceLoader::load_threaded_request, DEFVAL(""), DEFVAL(false), DEFVAL(CACHE_MODE_REUSE));
 	ClassDB::bind_method(D_METHOD("load_threaded_get_status", "path", "progress"), &ResourceLoader::load_threaded_get_status, DEFVAL_ARRAY);
@@ -164,6 +187,7 @@ void ResourceLoader::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("exists", "path", "type_hint"), &ResourceLoader::exists, DEFVAL(""));
 	ClassDB::bind_method(D_METHOD("get_resource_uid", "path"), &ResourceLoader::get_resource_uid);
 	ClassDB::bind_method(D_METHOD("list_directory", "directory_path"), &ResourceLoader::list_directory);
+	ClassDB::bind_method(D_METHOD("snapshot_get_threaded_requests"), &ResourceLoader::snapshot_get_threaded_requests);
 
 	BIND_ENUM_CONSTANT(THREAD_LOAD_INVALID_RESOURCE);
 	BIND_ENUM_CONSTANT(THREAD_LOAD_IN_PROGRESS);
@@ -1429,10 +1453,32 @@ void Semaphore::post(int p_count) {
 	semaphore.post(p_count);
 }
 
+Dictionary Semaphore::snapshot_get_state() const {
+	Dictionary state;
+	state["count"] = semaphore.snapshot_get_count();
+	return state;
+}
+
+Error Semaphore::snapshot_set_state(const Dictionary &p_state) {
+	const int64_t count = p_state.get("count", 0);
+	ERR_FAIL_COND_V(count < 0 || count > UINT32_MAX, ERR_INVALID_DATA);
+	const int64_t current = semaphore.snapshot_get_count();
+	if (count > current) {
+		semaphore.post(count - current);
+	}
+	for (int64_t i = count; i < current; i++) {
+		semaphore.try_wait();
+	}
+	return OK;
+}
+
 void Semaphore::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("wait"), &Semaphore::wait);
 	ClassDB::bind_method(D_METHOD("try_wait"), &Semaphore::try_wait);
 	ClassDB::bind_method(D_METHOD("post", "count"), &Semaphore::post, DEFVAL(1));
+
+	ClassDB::bind_method(D_METHOD("snapshot_get_state"), &Semaphore::snapshot_get_state);
+	ClassDB::bind_method(D_METHOD("snapshot_set_state", "state"), &Semaphore::snapshot_set_state);
 }
 
 ////// Mutex //////
@@ -1508,6 +1554,7 @@ Error Thread::start(const Callable &p_callable, Priority p_priority) {
 
 	ret = Variant();
 	target_callable = p_callable;
+	snapshot_priority = p_priority;
 	running.set();
 
 	Ref<Thread> *ud = memnew(Ref<Thread>(this));
@@ -1540,6 +1587,34 @@ Variant Thread::wait_to_finish() {
 	return r;
 }
 
+// Empty for one that is not started. A running one gives what start() took, to
+// start it again; one that has ended waits for wait_to_finish() with its result.
+Dictionary Thread::snapshot_get_state() const {
+	Dictionary state;
+	if (!is_started()) {
+		return state;
+	}
+	if (is_alive()) {
+		state["callable"] = target_callable;
+		state["priority"] = snapshot_priority;
+	} else {
+		state["result"] = ret;
+	}
+	return state;
+}
+
+Error Thread::snapshot_set_state(const Dictionary &p_state) {
+	ERR_FAIL_COND_V_MSG(is_started(), ERR_ALREADY_IN_USE, "Thread already started.");
+	if (p_state.has("callable")) {
+		return start(p_state["callable"], Priority(int(p_state.get("priority", PRIORITY_NORMAL))));
+	}
+	if (p_state.has("result")) {
+		ret = p_state["result"];
+		thread.start([](void *) {}, nullptr);
+	}
+	return OK;
+}
+
 void Thread::set_thread_safety_checks_enabled(bool p_enabled) {
 	ERR_FAIL_COND_MSG(::Thread::is_main_thread(), "This call is forbidden on the main thread.");
 	set_current_thread_safe_for_nodes(!p_enabled);
@@ -1555,6 +1630,8 @@ void Thread::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("is_started"), &Thread::is_started);
 	ClassDB::bind_method(D_METHOD("is_alive"), &Thread::is_alive);
 	ClassDB::bind_method(D_METHOD("wait_to_finish"), &Thread::wait_to_finish);
+	ClassDB::bind_method(D_METHOD("snapshot_get_state"), &Thread::snapshot_get_state);
+	ClassDB::bind_method(D_METHOD("snapshot_set_state", "state"), &Thread::snapshot_set_state);
 
 	ClassDB::bind_static_method("Thread", D_METHOD("set_thread_safety_checks_enabled", "enabled"), &Thread::set_thread_safety_checks_enabled);
 	ClassDB::bind_static_method("Thread", D_METHOD("is_main_thread"), &Thread::is_main_thread);
@@ -2178,6 +2255,38 @@ PackedInt64Array Engine::snapshot_get_scripted_objects() const {
 	return ids;
 }
 
+// The first byte of every `p_stride` bytes, then the second of each, and so on:
+// the like bytes of a texture's pixels side by side, which compress better.
+PackedByteArray Engine::snapshot_split_bytes(const PackedByteArray &p_bytes, int p_stride) const {
+	ERR_FAIL_COND_V(p_stride < 1 || p_bytes.size() % p_stride != 0, PackedByteArray());
+	PackedByteArray out;
+	out.resize_uninitialized(p_bytes.size());
+	const uint8_t *src = p_bytes.ptr();
+	uint8_t *dst = out.ptrw();
+	const int64_t count = p_bytes.size() / p_stride;
+	for (int lane = 0; lane < p_stride; lane++) {
+		for (int64_t i = 0; i < count; i++) {
+			*dst++ = src[i * p_stride + lane];
+		}
+	}
+	return out;
+}
+
+PackedByteArray Engine::snapshot_join_bytes(const PackedByteArray &p_bytes, int p_stride) const {
+	ERR_FAIL_COND_V(p_stride < 1 || p_bytes.size() % p_stride != 0, PackedByteArray());
+	PackedByteArray out;
+	out.resize_uninitialized(p_bytes.size());
+	const uint8_t *src = p_bytes.ptr();
+	uint8_t *dst = out.ptrw();
+	const int64_t count = p_bytes.size() / p_stride;
+	for (int lane = 0; lane < p_stride; lane++) {
+		for (int64_t i = 0; i < count; i++) {
+			dst[i * p_stride + lane] = *src++;
+		}
+	}
+	return out;
+}
+
 bool Engine::snapshot_is_plain_leaf(const Variant &p_value) const {
 	const auto leaf = [](const Variant &v) {
 		const Variant::Type t = v.get_type();
@@ -2467,6 +2576,8 @@ void Engine::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("snapshot_get_container_id", "value"), &Engine::snapshot_get_container_id);
 	ClassDB::bind_method(D_METHOD("snapshot_get_scripted_objects"), &Engine::snapshot_get_scripted_objects);
 	ClassDB::bind_method(D_METHOD("snapshot_is_plain_leaf", "value"), &Engine::snapshot_is_plain_leaf);
+	ClassDB::bind_method(D_METHOD("snapshot_split_bytes", "bytes", "stride"), &Engine::snapshot_split_bytes);
+	ClassDB::bind_method(D_METHOD("snapshot_join_bytes", "bytes", "stride"), &Engine::snapshot_join_bytes);
 	ClassDB::bind_method(D_METHOD("snapshot_get_random_state"), &Engine::snapshot_get_random_state);
 	ClassDB::bind_method(D_METHOD("snapshot_get_deferred_calls"), &Engine::snapshot_get_deferred_calls);
 	ClassDB::bind_method(D_METHOD("snapshot_get_callable_value", "callable"), &Engine::snapshot_get_callable_value);

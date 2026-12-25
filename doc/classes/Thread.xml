@@ -55,6 +55,19 @@
 				[b]Note:[/b] Even in the case of having disabled the checks in a [WorkerThreadPool] task, there's no need to re-enable them at the end. The engine will do so.
 			</description>
 		</method>
+		<method name="snapshot_get_state" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns the state of this [Thread] for [method snapshot_set_state]: empty if it is not started, the [Callable] and priority it was started with while it is alive, or the result [method wait_to_finish] will return. How far a running one has come is not part of it.
+			</description>
+		</method>
+		<method name="snapshot_set_state">
+			<return type="int" enum="Error" />
+			<param index="0" name="state" type="Dictionary" />
+			<description>
+				Gives this [Thread], which must not be started, a state from [method snapshot_get_state]. One that was alive is started again from the beginning of its [Callable].
+			</description>
+		</method>
 		<method name="start">
 			<return type="int" enum="Error" />
 			<param index="0" name="callable" type="Callable" />

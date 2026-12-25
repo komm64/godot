@@ -9075,6 +9075,8 @@ RenderingDevice *RenderingDevice::create_local_device() {
 		memdelete(rd);
 		return nullptr;
 	}
+	MutexLock lock(snapshot_local_devices_mutex);
+	snapshot_local_devices.push_back(rd);
 	return rd;
 }
 
@@ -9234,6 +9236,8 @@ void RenderingDevice::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("raytracing_list_end"), &RenderingDevice::raytracing_list_end);
 
 	ClassDB::bind_method(D_METHOD("free_rid", "rid"), &RenderingDevice::free_rid);
+	ClassDB::bind_static_method("RenderingDevice", D_METHOD("snapshot_get_local_devices"), &RenderingDevice::snapshot_get_local_devices);
+	ClassDB::bind_method(D_METHOD("snapshot_is_submitted"), &RenderingDevice::snapshot_is_submitted);
 	ClassDB::bind_method(D_METHOD("snapshot_get_records"), &RenderingDevice::snapshot_get_records);
 	ClassDB::bind_method(D_METHOD("snapshot_get_content", "rid"), &RenderingDevice::snapshot_get_content);
 	ClassDB::bind_method(D_METHOD("snapshot_get_dependencies", "rids"), &RenderingDevice::snapshot_get_dependencies);
@@ -9916,6 +9920,10 @@ void RenderingDevice::make_current() {
 }
 
 RenderingDevice::~RenderingDevice() {
+	{
+		MutexLock lock(snapshot_local_devices_mutex);
+		snapshot_local_devices.erase(this);
+	}
 	finalize();
 
 	if (singleton == this) {
@@ -10113,6 +10121,11 @@ Array RenderingDevice::snapshot_get_content(RID p_rid) {
 
 	const SnapshotRecord *record = snapshot_records.getptr(p_rid);
 	ERR_FAIL_NULL_V_MSG(record, Array(), "RID was not created through the script API.");
+	// Nothing can be read between submit() and sync(): both are done here.
+	const bool submitted = local_device_processing;
+	if (submitted) {
+		sync();
+	}
 	Array args = record->args.duplicate();
 	if (record->method == "texture_create") {
 		const TextureFormat format = texture_get_format(p_rid);
@@ -10127,6 +10140,9 @@ Array RenderingDevice::snapshot_get_content(RID p_rid) {
 		args[1] = buffer_get_data(p_rid);
 	} else if (record->method == "index_buffer_create" || record->method == "texture_buffer_create") {
 		args[2] = buffer_get_data(p_rid);
+	}
+	if (submitted) {
+		submit();
 	}
 	return args;
 }
@@ -10184,6 +10200,18 @@ Dictionary RenderingDevice::snapshot_get_dependencies(const Dictionary &p_rids) 
 RID RenderingDevice::snapshot_get_texture_base(RID p_texture) {
 	Texture *texture = texture_owner.get_or_null(p_texture);
 	return texture != nullptr && texture->owner.is_valid() ? texture->owner : p_texture;
+}
+
+// The devices create_local_device() made that the calling thread can use.
+TypedArray<RenderingDevice> RenderingDevice::snapshot_get_local_devices() {
+	MutexLock lock(snapshot_local_devices_mutex);
+	TypedArray<RenderingDevice> out;
+	for (RenderingDevice *device : snapshot_local_devices) {
+		if (device->render_thread_id == Thread::get_caller_id()) {
+			out.push_back(device);
+		}
+	}
+	return out;
 }
 
 TypedArray<Dictionary> RenderingDevice::snapshot_get_records() {

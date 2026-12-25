@@ -91,6 +91,11 @@ public:
 		}
 	}
 
+	uint32_t snapshot_get_count() const {
+		std::lock_guard lock(mutex);
+		return count;
+	}
+
 #ifdef DEBUG_ENABLED
 	~Semaphore() {
 		// Destroying an std::condition_variable when not all threads waiting on it have been notified
@@ -142,6 +147,7 @@ public:
 	bool try_wait() const {
 		return true;
 	}
+	uint32_t snapshot_get_count() const { return 0; }
 };
 
 #endif // THREADS_ENABLED

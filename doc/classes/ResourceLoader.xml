@@ -151,6 +151,12 @@
 				Changes the behavior on missing sub-resources. The default behavior is to abort loading.
 			</description>
 		</method>
+		<method name="snapshot_get_threaded_requests">
+			<return type="Dictionary[]" />
+			<description>
+				Returns the loads requested with [method load_threaded_request] whose resource [method load_threaded_get] did not return yet. Each entry has the arguments of the request ([code]path[/code], [code]type_hint[/code], [code]use_sub_threads[/code] and [code]cache_mode[/code]), how often it was requested ([code]count[/code]), and whether the load has ended ([code]completed[/code]).
+			</description>
+		</method>
 	</methods>
 	<constants>
 		<constant name="THREAD_LOAD_INVALID_RESOURCE" value="0" enum="ThreadLoadStatus">

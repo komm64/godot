@@ -110,6 +110,20 @@
 				[b]Note:[/b] You should only call this method between adding the task and awaiting its completion.
 			</description>
 		</method>
+		<method name="snapshot_get_tasks" qualifiers="const">
+			<return type="Dictionary[]" />
+			<description>
+				Returns the tasks added with [method add_task] that [method wait_for_task_completion] was not called for yet. Each entry has [code]id[/code] and [code]completed[/code], and [code]callable[/code], [code]high_priority[/code] and [code]description[/code] to run it again with. Group tasks are not listed.
+			</description>
+		</method>
+		<method name="snapshot_set_tasks">
+			<return type="void" />
+			<param index="0" name="dropped" type="PackedInt64Array" />
+			<param index="1" name="tasks" type="Dictionary[]" />
+			<description>
+				Lets go of the tasks with the IDs [param dropped]: one that did not start yet does not run, and none of them needs [method wait_for_task_completion]. Then adds [param tasks], entries from [method snapshot_get_tasks], which keep their [code]id[/code]: one that had completed is complete, any other is run again from its beginning.
+			</description>
+		</method>
 		<method name="wait_for_group_task_completion">
 			<return type="void" />
 			<param index="0" name="group_id" type="int" />
