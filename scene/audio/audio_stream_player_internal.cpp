@@ -373,6 +373,7 @@ Error AudioStreamPlayerInternal::snapshot_set_state(const Dictionary &p_state, c
 		if (pb.is_null()) {
 			continue;
 		}
+		ERR_CONTINUE_MSG(pb->snapshot_get_stream().is_null(), "A saved sound does not go on: its playback was made without its stream.");
 		if (entry.get("ended", false)) {
 			// Reaped by the next process(), which emits finished.
 			stream_playbacks.push_back(pb);
