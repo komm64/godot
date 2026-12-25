@@ -230,22 +230,40 @@ jobs:
       # functions with the same body into one address, so a type test by address
       # takes one kind of callable for another (#147). A template opens the
       # project.godot next to it.
-      - name: Callable gate
+      - name: Template gate
         if: matrix.target != 'editor'
         shell: bash
         timeout-minutes: 5
         run: |
           set -eo pipefail
-          mkdir callable_gate
-          cp out/*.exe callable_gate/
-          cd callable_gate
+          mkdir -p template_gate/converted
+          cp out/*.exe template_gate/
+          cd template_gate
           cat > project.godot <<'EOF'
           config_version=5
 
           [application]
 
-          config/name="callable-gate"
+          config/name="template-gate"
           run/main_scene="res://main.tscn"
+
+          [autoload]
+
+          Rig="*res://rig.tscn"
+          EOF
+          # As an export stores a text scene: converted, with a remap to it.
+          cat > rig.tscn.remap <<'EOF'
+          [remap]
+
+          path="res://converted/rig.tscn"
+          EOF
+          cat > converted/rig.tscn <<'EOF'
+          [gd_scene load_steps=2 format=3]
+
+          [sub_resource type="CanvasItemMaterial" id="Material_1"]
+
+          [node name="Rig" type="Node2D"]
+          material = SubResource("Material_1")
           EOF
           cat > main.tscn <<'EOF'
           [gd_scene load_steps=2 format=3]
@@ -296,11 +314,17 @@ jobs:
           		if got != [case[1], case[2]]:
           			print("  wrong: ", got)
           			ok = false
-          	print("callables PASS" if ok else "callables FAIL")
+          	# What is built into an autoload scene is named after that scene,
+          	# not after the file the export converted it to.
+          	var built_in: String = get_node("/root/Rig").material.resource_path
+          	if built_in != "res://rig.tscn::Material_1":
+          		print("autoload scene\n  wrong: ", built_in)
+          		ok = false
+          	print("template PASS" if ok else "template FAIL")
           	get_tree().quit()
           EOF
           ./windows_*_x86_64_console.exe --headless 2>&1 | tee run.log || true
-          grep -q "callables PASS" run.log || { echo "::error::Callable gate FAILED"; exit 1; }
+          grep -q "template PASS" run.log || { echo "::error::Template gate FAILED"; exit 1; }
 
   release:
     needs: build
