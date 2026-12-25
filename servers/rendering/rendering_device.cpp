@@ -10121,6 +10121,11 @@ Array RenderingDevice::snapshot_get_content(RID p_rid) {
 
 	const SnapshotRecord *record = snapshot_records.getptr(p_rid);
 	ERR_FAIL_NULL_V_MSG(record, Array(), "RID was not created through the script API.");
+	// Nothing can be read between submit() and sync(): both are done here.
+	const bool submitted = local_device_processing;
+	if (submitted) {
+		sync();
+	}
 	Array args = record->args.duplicate();
 	if (record->method == "texture_create") {
 		const TextureFormat format = texture_get_format(p_rid);
@@ -10135,6 +10140,9 @@ Array RenderingDevice::snapshot_get_content(RID p_rid) {
 		args[1] = buffer_get_data(p_rid);
 	} else if (record->method == "index_buffer_create" || record->method == "texture_buffer_create") {
 		args[2] = buffer_get_data(p_rid);
+	}
+	if (submitted) {
+		submit();
 	}
 	return args;
 }
