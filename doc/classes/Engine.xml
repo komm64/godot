@@ -373,6 +373,14 @@
 				Returns [code]true[/code] if [param value] is an [Array] or [Dictionary] that holds no [Array], [Dictionary], [Object], [Callable], [Signal] or [RID], and no [code]"__ref"[/code] key: a save can copy it whole.
 			</description>
 		</method>
+		<method name="snapshot_join_bytes" qualifiers="const">
+			<return type="PackedByteArray" />
+			<param index="0" name="bytes" type="PackedByteArray" />
+			<param index="1" name="stride" type="int" />
+			<description>
+				Reverses [method snapshot_split_bytes].
+			</description>
+		</method>
 		<method name="snapshot_set_clock">
 			<return type="void" />
 			<param index="0" name="clock" type="Dictionary" />
@@ -406,6 +414,14 @@
 			<param index="0" name="state" type="int" />
 			<description>
 				Sets the state of the [code]--random-seed[/code] seed stream, as returned by [method snapshot_get_seed_stream_state].
+			</description>
+		</method>
+		<method name="snapshot_split_bytes" qualifiers="const">
+			<return type="PackedByteArray" />
+			<param index="0" name="bytes" type="PackedByteArray" />
+			<param index="1" name="stride" type="int" />
+			<description>
+				Returns [param bytes] in another order: the first byte of every [param stride] bytes, then the second of each, and so on. With the size of a pixel as [param stride], a texture compresses better this way. [param stride] must divide the size of [param bytes].
 			</description>
 		</method>
 		<method name="snapshot_split_plain" qualifiers="const">

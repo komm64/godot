@@ -2255,6 +2255,38 @@ PackedInt64Array Engine::snapshot_get_scripted_objects() const {
 	return ids;
 }
 
+// The first byte of every `p_stride` bytes, then the second of each, and so on:
+// the like bytes of a texture's pixels side by side, which compress better.
+PackedByteArray Engine::snapshot_split_bytes(const PackedByteArray &p_bytes, int p_stride) const {
+	ERR_FAIL_COND_V(p_stride < 1 || p_bytes.size() % p_stride != 0, PackedByteArray());
+	PackedByteArray out;
+	out.resize_uninitialized(p_bytes.size());
+	const uint8_t *src = p_bytes.ptr();
+	uint8_t *dst = out.ptrw();
+	const int64_t count = p_bytes.size() / p_stride;
+	for (int lane = 0; lane < p_stride; lane++) {
+		for (int64_t i = 0; i < count; i++) {
+			*dst++ = src[i * p_stride + lane];
+		}
+	}
+	return out;
+}
+
+PackedByteArray Engine::snapshot_join_bytes(const PackedByteArray &p_bytes, int p_stride) const {
+	ERR_FAIL_COND_V(p_stride < 1 || p_bytes.size() % p_stride != 0, PackedByteArray());
+	PackedByteArray out;
+	out.resize_uninitialized(p_bytes.size());
+	const uint8_t *src = p_bytes.ptr();
+	uint8_t *dst = out.ptrw();
+	const int64_t count = p_bytes.size() / p_stride;
+	for (int lane = 0; lane < p_stride; lane++) {
+		for (int64_t i = 0; i < count; i++) {
+			dst[i * p_stride + lane] = *src++;
+		}
+	}
+	return out;
+}
+
 bool Engine::snapshot_is_plain_leaf(const Variant &p_value) const {
 	const auto leaf = [](const Variant &v) {
 		const Variant::Type t = v.get_type();
@@ -2544,6 +2576,8 @@ void Engine::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("snapshot_get_container_id", "value"), &Engine::snapshot_get_container_id);
 	ClassDB::bind_method(D_METHOD("snapshot_get_scripted_objects"), &Engine::snapshot_get_scripted_objects);
 	ClassDB::bind_method(D_METHOD("snapshot_is_plain_leaf", "value"), &Engine::snapshot_is_plain_leaf);
+	ClassDB::bind_method(D_METHOD("snapshot_split_bytes", "bytes", "stride"), &Engine::snapshot_split_bytes);
+	ClassDB::bind_method(D_METHOD("snapshot_join_bytes", "bytes", "stride"), &Engine::snapshot_join_bytes);
 	ClassDB::bind_method(D_METHOD("snapshot_get_random_state"), &Engine::snapshot_get_random_state);
 	ClassDB::bind_method(D_METHOD("snapshot_get_deferred_calls"), &Engine::snapshot_get_deferred_calls);
 	ClassDB::bind_method(D_METHOD("snapshot_get_callable_value", "callable"), &Engine::snapshot_get_callable_value);

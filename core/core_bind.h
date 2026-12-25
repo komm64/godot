@@ -633,6 +633,8 @@ public:
 	int64_t snapshot_get_container_id(const Variant &p_value) const;
 	PackedInt64Array snapshot_get_scripted_objects() const;
 	bool snapshot_is_plain_leaf(const Variant &p_value) const;
+	PackedByteArray snapshot_split_bytes(const PackedByteArray &p_bytes, int p_stride) const;
+	PackedByteArray snapshot_join_bytes(const PackedByteArray &p_bytes, int p_stride) const;
 	int64_t snapshot_get_random_state() const;
 	Array snapshot_get_deferred_calls() const;
 	Array snapshot_get_callable_value(const Callable &p_callable) const;
