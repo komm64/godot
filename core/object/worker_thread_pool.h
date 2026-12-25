@@ -40,6 +40,7 @@
 #include "core/templates/safe_refcount.h"
 #include "core/templates/self_list.h"
 #include "core/variant/callable.h"
+#include "core/variant/typed_array.h"
 
 class WorkerThreadPool : public Object {
 	GDCLASS(WorkerThreadPool, Object)
@@ -82,6 +83,8 @@ private:
 		bool completed : 1;
 		bool pending_notify_yield_over : 1;
 		bool is_pump_task : 1;
+		bool from_script : 1;
+		bool snapshot_dropped : 1; // Nobody will wait for it: it goes when it completes.
 		Group *group = nullptr;
 		SelfList<Task> task_elem;
 		uint32_t waiting_pool = 0;
@@ -95,6 +98,8 @@ private:
 				completed(false),
 				pending_notify_yield_over(false),
 				is_pump_task(false),
+				from_script(false),
+				snapshot_dropped(false),
 				task_elem(this) {}
 	};
 
@@ -170,6 +175,9 @@ private:
 	uint32_t notify_index = 0; // For rotating across threads, no help distributing load.
 
 	uint64_t last_task = 1;
+	// Task IDs that scripts hold from a snapshot -> the task run again for it,
+	// INVALID_TASK_ID for one that had completed.
+	HashMap<TaskID, TaskID> snapshot_task_ids;
 	int pump_task_count = 0;
 
 	static HashMap<StringName, WorkerThreadPool *> named_pools;
@@ -226,6 +234,11 @@ private:
 	static uint32_t _thread_enter_unlock_allowance_zone(THREADING_NAMESPACE::unique_lock<THREADING_NAMESPACE::mutex> &p_ulock);
 #endif
 
+	TaskID _snapshot_get_task(TaskID p_task_id) const;
+	bool _is_task_completed_bind(TaskID p_task_id) const;
+	Error _wait_for_task_completion_bind(TaskID p_task_id);
+	TaskID _get_caller_task_id_bind() const;
+
 	void _lock_unlockable_mutexes();
 	void _unlock_unlockable_mutexes();
 
@@ -281,6 +294,10 @@ public:
 	static WorkerThreadPool *get_singleton() { return singleton; }
 	int get_thread_index() const;
 	TaskID get_caller_task_id() const;
+
+	TypedArray<Dictionary> snapshot_get_tasks() const;
+	void snapshot_set_tasks(const PackedInt64Array &p_dropped, const TypedArray<Dictionary> &p_tasks);
+
 	GroupID get_caller_group_id() const;
 
 #ifdef THREADS_ENABLED

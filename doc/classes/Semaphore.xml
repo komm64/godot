@@ -22,6 +22,19 @@
 				Lowers the [Semaphore], allowing one thread in, or more if [param count] is specified.
 			</description>
 		</method>
+		<method name="snapshot_get_state" qualifiers="const">
+			<return type="Dictionary" />
+			<description>
+				Returns how often [method wait] can be called without blocking, for [method snapshot_set_state].
+			</description>
+		</method>
+		<method name="snapshot_set_state">
+			<return type="int" enum="Error" />
+			<param index="0" name="state" type="Dictionary" />
+			<description>
+				Gives this [Semaphore] a state from [method snapshot_get_state].
+			</description>
+		</method>
 		<method name="try_wait">
 			<return type="bool" />
 			<description>

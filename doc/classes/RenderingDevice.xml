@@ -1070,6 +1070,12 @@
 				Returns [param rids] (a [Dictionary] with [RID] keys) together with every [RID] that the creation arguments of the resources among them refer to, and so on, as [code]{rid: true}[/code]. For finding out which resources the objects a game holds still depend on.
 			</description>
 		</method>
+		<method name="snapshot_get_local_devices" qualifiers="static">
+			<return type="RenderingDevice[]" />
+			<description>
+				Returns the devices made with [method create_local_device] or [method RenderingServer.create_local_rendering_device] that still exist and that the calling thread can use, oldest first.
+			</description>
+		</method>
 		<method name="snapshot_get_records">
 			<return type="Dictionary[]" />
 			<description>
@@ -1081,6 +1087,12 @@
 			<param index="0" name="texture" type="RID" />
 			<description>
 				Returns the texture that the shared view [param texture] looks into, or [param texture] itself if it is not a shared view.
+			</description>
+		</method>
+		<method name="snapshot_is_submitted" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] on a local device between [method submit] and [method sync].
 			</description>
 		</method>
 		<method name="storage_buffer_create">

@@ -87,6 +87,8 @@ public:
 
 	Vector<String> list_directory(const String &p_directory);
 
+	TypedArray<Dictionary> snapshot_get_threaded_requests();
+
 	ResourceLoader() { singleton = this; }
 };
 
@@ -469,6 +471,9 @@ public:
 	void wait();
 	bool try_wait();
 	void post(int p_count = 1);
+
+	Dictionary snapshot_get_state() const;
+	Error snapshot_set_state(const Dictionary &p_state);
 };
 
 class Thread : public RefCounted {
@@ -490,11 +495,19 @@ public:
 		PRIORITY_MAX
 	};
 
+private:
+	Priority snapshot_priority = PRIORITY_NORMAL;
+
+public:
+
 	Error start(const Callable &p_callable, Priority p_priority = PRIORITY_NORMAL);
 	String get_id() const;
 	bool is_started() const;
 	bool is_alive() const;
 	Variant wait_to_finish();
+
+	Dictionary snapshot_get_state() const;
+	Error snapshot_set_state(const Dictionary &p_state);
 
 	static void set_thread_safety_checks_enabled(bool p_enabled);
 	static bool is_main_thread();

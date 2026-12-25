@@ -555,6 +555,8 @@ private:
 	HashMap<RID, SnapshotRecord> snapshot_records;
 	HashMap<int64_t, SnapshotRecord> snapshot_format_records;
 	uint64_t snapshot_seq = 0;
+	static inline BinaryMutex snapshot_local_devices_mutex;
+	static inline LocalVector<RenderingDevice *> snapshot_local_devices; // In creation order.
 
 	RID _snapshot_record(RID p_rid, const String &p_method, const Vector<Variant> &p_args);
 	void _snapshot_buffer_write(RID p_buffer, uint32_t p_offset, uint32_t p_size, const uint8_t *p_data);
@@ -568,6 +570,8 @@ private:
 	RID _shader_create_placeholder();
 
 public:
+	static TypedArray<RenderingDevice> snapshot_get_local_devices();
+	bool snapshot_is_submitted() const { return local_device_processing; }
 	TypedArray<Dictionary> snapshot_get_records();
 	Array snapshot_get_content(RID p_rid);
 	RID snapshot_get_texture_base(RID p_texture);

@@ -160,6 +160,10 @@ void WorkerThreadPool::_process_task(Task *p_task) {
 				threads[i].signaled = true;
 			}
 		}
+		if (p_task->snapshot_dropped && p_task->waiting_pool == 0 && p_task->waiting_user == 0) {
+			tasks.erase(p_task->self);
+			task_allocator.free(p_task);
+		}
 	}
 
 #ifdef THREADS_ENABLED
@@ -387,7 +391,10 @@ WorkerThreadPool::TaskID WorkerThreadPool::add_task(const Callable &p_action, bo
 }
 
 WorkerThreadPool::TaskID WorkerThreadPool::add_task_bind(const Callable &p_action, bool p_high_priority, const String &p_description) {
-	return _add_task(p_action, nullptr, nullptr, nullptr, p_high_priority, p_description, false);
+	const TaskID id = _add_task(p_action, nullptr, nullptr, nullptr, p_high_priority, p_description, false);
+	MutexLock task_lock(task_mutex);
+	tasks[id]->from_script = true; // Still there: nobody has its ID to wait for it.
+	return id;
 }
 
 bool WorkerThreadPool::is_task_completed(TaskID p_task_id) const {
@@ -886,11 +893,116 @@ void WorkerThreadPool::finish() {
 	threads.clear();
 }
 
+// The tasks scripts have added and not waited for, by the IDs the scripts hold.
+TypedArray<Dictionary> WorkerThreadPool::snapshot_get_tasks() const {
+	MutexLock task_lock(task_mutex);
+	TypedArray<Dictionary> out;
+	HashMap<TaskID, TaskID> held_ids;
+	for (const KeyValue<TaskID, TaskID> &E : snapshot_task_ids) {
+		if (E.value != INVALID_TASK_ID) {
+			held_ids[E.value] = E.key;
+			continue;
+		}
+		Dictionary entry;
+		entry["id"] = E.key;
+		entry["completed"] = true;
+		out.push_back(entry);
+	}
+	for (const KeyValue<TaskID, Task *> &E : tasks) {
+		const Task *task = E.value;
+		if (!task->from_script || task->snapshot_dropped) {
+			continue;
+		}
+		const TaskID *held_id = held_ids.getptr(E.key);
+		Dictionary entry;
+		entry["id"] = held_id ? *held_id : E.key;
+		entry["completed"] = task->completed;
+		entry["callable"] = task->callable;
+		entry["high_priority"] = !task->low_priority;
+		entry["description"] = task->description;
+		out.push_back(entry);
+	}
+	return out;
+}
+
+// Lets go of the tasks `p_dropped` and runs those of a snapshot again, from
+// their start. Scripts go on using the IDs from the snapshot for them.
+void WorkerThreadPool::snapshot_set_tasks(const PackedInt64Array &p_dropped, const TypedArray<Dictionary> &p_tasks) {
+	{
+		MutexLock task_lock(task_mutex);
+		for (const TaskID id : p_dropped) {
+			const TaskID task_id = _snapshot_get_task(id);
+			snapshot_task_ids.erase(id);
+			Task **taskp = tasks.getptr(task_id);
+			if (!taskp) {
+				continue;
+			}
+			Task *task = *taskp;
+			if (task->waiting_pool == 0 && task->waiting_user == 0 && (task->completed || task->task_elem.in_list())) {
+				task->task_elem.remove_from_list();
+				tasks.erase(task_id);
+				task_allocator.free(task);
+			} else {
+				task->snapshot_dropped = true;
+			}
+		}
+		for (const Dictionary entry : p_tasks) { // No new task gets one of these IDs.
+			last_task = MAX(last_task, uint64_t(entry["id"]) + 1);
+		}
+	}
+	for (const Dictionary entry : p_tasks) {
+		const TaskID id = bool(entry["completed"]) ? TaskID(INVALID_TASK_ID) : add_task_bind(entry["callable"], entry["high_priority"], entry["description"]);
+		MutexLock task_lock(task_mutex);
+		snapshot_task_ids[entry["id"]] = id;
+	}
+}
+
+WorkerThreadPool::TaskID WorkerThreadPool::_snapshot_get_task(TaskID p_task_id) const {
+	const TaskID *id = snapshot_task_ids.getptr(p_task_id);
+	return id ? *id : p_task_id;
+}
+
+bool WorkerThreadPool::_is_task_completed_bind(TaskID p_task_id) const {
+	task_mutex.lock();
+	const bool held = snapshot_task_ids.has(p_task_id);
+	const TaskID id = _snapshot_get_task(p_task_id);
+	task_mutex.unlock();
+	return (held && id == INVALID_TASK_ID) || is_task_completed(id);
+}
+
+Error WorkerThreadPool::_wait_for_task_completion_bind(TaskID p_task_id) {
+	task_mutex.lock();
+	const bool held = snapshot_task_ids.has(p_task_id);
+	const TaskID id = _snapshot_get_task(p_task_id);
+	task_mutex.unlock();
+	const Error err = held && id == INVALID_TASK_ID ? OK : wait_for_task_completion(id);
+	if (held && err == OK) {
+		MutexLock task_lock(task_mutex);
+		snapshot_task_ids.erase(p_task_id);
+	}
+	return err;
+}
+
+WorkerThreadPool::TaskID WorkerThreadPool::_get_caller_task_id_bind() const {
+	const TaskID id = get_caller_task_id();
+	if (id != INVALID_TASK_ID) {
+		MutexLock task_lock(task_mutex);
+		for (const KeyValue<TaskID, TaskID> &E : snapshot_task_ids) {
+			if (E.value == id) {
+				return E.key;
+			}
+		}
+	}
+	return id;
+}
+
 void WorkerThreadPool::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("add_task", "action", "high_priority", "description"), &WorkerThreadPool::add_task_bind, DEFVAL(false), DEFVAL(String()));
-	ClassDB::bind_method(D_METHOD("is_task_completed", "task_id"), &WorkerThreadPool::is_task_completed);
-	ClassDB::bind_method(D_METHOD("wait_for_task_completion", "task_id"), &WorkerThreadPool::wait_for_task_completion);
-	ClassDB::bind_method(D_METHOD("get_caller_task_id"), &WorkerThreadPool::get_caller_task_id);
+	ClassDB::bind_method(D_METHOD("is_task_completed", "task_id"), &WorkerThreadPool::_is_task_completed_bind);
+	ClassDB::bind_method(D_METHOD("wait_for_task_completion", "task_id"), &WorkerThreadPool::_wait_for_task_completion_bind);
+	ClassDB::bind_method(D_METHOD("get_caller_task_id"), &WorkerThreadPool::_get_caller_task_id_bind);
+	ClassDB::bind_method(D_METHOD("snapshot_get_tasks"), &WorkerThreadPool::snapshot_get_tasks);
+	ClassDB::bind_method(D_METHOD("snapshot_set_tasks", "dropped", "tasks"), &WorkerThreadPool::snapshot_set_tasks);
 
 	ClassDB::bind_method(D_METHOD("add_group_task", "action", "elements", "tasks_needed", "high_priority", "description"), &WorkerThreadPool::add_group_task, DEFVAL(-1), DEFVAL(false), DEFVAL(String()));
 	ClassDB::bind_method(D_METHOD("is_group_task_completed", "group_id"), &WorkerThreadPool::is_group_task_completed);
